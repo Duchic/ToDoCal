@@ -17,13 +17,15 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
 - Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim. Volba platí ihned a uloží se pro příští spuštění.
+- V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
 - Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. V měsíci se zvýrazní cílový den a zůstane původní čas. Na časové ose náhled ukazuje cílové místo a čas zarovnaný na čtvrthodinu. U opakované položky se přesune konkrétní výskyt.
 - Délku úkolu s konkrétním časem změníte tažením za úchyt u spodního okraje v krocích po pěti minutách. Během tahu vidíte nový konec. Klávesou **Esc** změnu zrušíte.
 - Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
 - Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
+- V přehledu u hodin přidáte položku do Todoistu pomocí **+ Úkol**. Vyberte projekt a případně datum. Tlačítko **Vybraný den** doplní datum z otevřeného přehledu. Úkol s prázdným termínem najdete v hlavním okně pod **Bez termínu**.
 - Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
-- Úkoly s datem bez času se zobrazují nad časovou osou. Úkoly zcela bez termínu jsou v nabídce **Bez termínu** pod hlavním přehledem.
+- Tlačítko **Bez termínu** pod hlavním přehledem vysune zprava panel úkolů Todoistu bez termínu. Přetažením na časovou osu jim nastavíte datum i čas. Přetažením do měsíční mřížky nastavíte jen datum. Úkoly s datem bez času se v denním přehledu zobrazí nad časovou osou.
 - Zavřením hlavního okna zůstane aplikace u hodin. Úplně ji ukončíte pravým kliknutím na ikonu a volbou **Ukončit ToDoCal**.
 
 ## Připojení účtů

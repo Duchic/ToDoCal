@@ -29,7 +29,7 @@ internal sealed class App : Application
     {
         var state = new AppState();
         var main = new MainWindow(state);
-        var mini = new TrayWindow(state, ActivateMain);
+        var mini = new TrayWindow(state, ActivateMain, OpenAccounts);
         main.TrayRequested += mini.Toggle;
         using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
         using var tray = new Forms.NotifyIcon { Icon = icon, Text = "ToDoCal · Denní přehled", Visible = true };
@@ -38,8 +38,8 @@ internal sealed class App : Application
         menu.Items.Add("Otevřít ToDoCal", null, (_, _) => ShowMain());
         menu.Items.Add("Připojení účtů", null, (_, _) =>
         {
-            ShowMain();
-            main.OpenSettings(SettingsPage.Accounts);
+            mini.Hide();
+            OpenAccounts();
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Ukončit ToDoCal", null, (_, _) => Shutdown());
@@ -87,6 +87,12 @@ internal sealed class App : Application
             main.Activate();
         }
 
+        void OpenAccounts()
+        {
+            ActivateMain();
+            main.OpenSettings(SettingsPage.Accounts);
+        }
+
         async Task RefreshAsync()
         {
             await Task.WhenAll(state.ReloadTasksAsync(), main.RefreshAsync(), mini.RefreshIfOpenAsync());
@@ -123,6 +129,7 @@ internal sealed class AppState
     public event Action? Changed;
     public event Action? AccountsChanged;
     public event Action? CalendarChanged;
+    public event Action? WorkHoursChanged;
     public event Action<Entry>? EventSaved;
     public string? TodoistError { get; private set; }
     public string? StorageError { get; }
@@ -162,6 +169,16 @@ internal sealed class AppState
         updated.Save(settingsPath);
         Preferences = updated;
         Ui.ApplyTheme(darkMode);
+    }
+
+    public void SetWorkHours(int start, int end, bool hideWeekends)
+    {
+        if (!UserSettings.ValidWorkHours(start, end)) throw new ArgumentOutOfRangeException(nameof(end));
+        var updated = Preferences with { WorkStartMinutes = start, WorkEndMinutes = end, HideWeekends = hideWeekends };
+        if (updated == Preferences) return;
+        updated.Save(settingsPath);
+        Preferences = updated;
+        WorkHoursChanged?.Invoke();
     }
 
     public void SetGoogle(GoogleAccount? account)

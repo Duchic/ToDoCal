@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using static ToDoCal.Ui;
 
 namespace ToDoCal;
@@ -20,16 +21,21 @@ internal sealed class MainWindow : Window
     private readonly ContentControl frame = new();
     private DateTime focusDate = DateTime.Today;
     private AgendaView view = AgendaView.ThreeDays;
+    private DayRange renderedRange;
     private ScrollViewer? timeScroll;
     private ScrollViewer? sourcesScroll;
+    private ScrollViewer? unscheduledScroll;
+    private Border? unscheduledHost;
     private double sourcesOffset;
+    private double unscheduledOffset;
+    private double? drawerAnimationStart;
     private DateTime lastDragScroll;
     private FrameworkElement? dropPreviewTarget;
     private Action? clearDropPreview;
     private Thumb? activeResizeGrip;
     private bool dragging;
     private bool renderAfterDrag;
-    private double desiredOffset = HourHeight * 8;
+    private double desiredOffset;
     private Border? clockLine;
     private SettingsWindow? settings;
     private bool fullscreen;
@@ -37,14 +43,19 @@ internal sealed class MainWindow : Window
     private Rect previousBounds;
     private bool calendarsExpanded;
     private bool projectsExpanded;
+    private bool unscheduledOpen;
     private sealed record DraggedEntry(Entry Item, DateTime Day);
     private delegate void DrawTimelinePreview(Entry draft, DateTime slot, Border? resizingCard = null);
     public event Action? RefreshRequested;
     public event Action? TrayRequested;
 
+    private DayRange CurrentRange => Agenda.Range(focusDate, view, state.Preferences.HideWeekends);
+    private double WorkStartOffset => state.Preferences.WorkStartMinutes * HourHeight / 60;
+
     public MainWindow(AppState state)
     {
         this.state = state;
+        desiredOffset = WorkStartOffset;
         feed = new(state, Render);
         Title = "ToDoCal";
         Width = 1280;
@@ -62,6 +73,12 @@ internal sealed class MainWindow : Window
         state.Changed += () => { if (IsVisible) Render(); };
         state.AccountsChanged += async () => await RefreshAsync();
         state.CalendarChanged += async () => await RefreshAsync();
+        state.WorkHoursChanged += () =>
+        {
+            desiredOffset = WorkStartOffset;
+            if (CurrentRange != renderedRange) _ = RefreshAsync();
+            else Render();
+        };
         state.EventSaved += feed.ApplyChange;
         PreviewKeyDown += (_, e) =>
         {
@@ -72,6 +89,12 @@ internal sealed class MainWindow : Window
                 return;
             }
             if (dragging) return;
+            if (e.Key == Key.Escape && unscheduledOpen)
+            {
+                ToggleUnscheduled();
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.F11 || (fullscreen && e.Key == Key.Escape))
             {
                 ToggleFullscreen();
@@ -87,7 +110,7 @@ internal sealed class MainWindow : Window
         Render();
     }
 
-    public Task RefreshAsync() => feed.LoadAsync(Agenda.Range(focusDate, view));
+    public Task RefreshAsync() => feed.LoadAsync(CurrentRange);
 
     public void OnMidnight(DateTime previous)
     {
@@ -122,7 +145,7 @@ internal sealed class MainWindow : Window
     {
         focusDate = date.Date;
         view = mode ?? view;
-        desiredOffset = HourHeight * 8;
+        desiredOffset = WorkStartOffset;
         _ = RefreshAsync();
     }
 
@@ -173,8 +196,10 @@ internal sealed class MainWindow : Window
             return;
         }
         clockLine = null;
-        var range = Agenda.Range(focusDate, view);
+        var range = CurrentRange;
+        renderedRange = range;
         var items = state.GetEntries(range, feed.Events).ToArray();
+        var unscheduled = state.Tasks.Where(x => x.Start is null).OrderByDescending(x => x.Priority).ToArray();
         var shell = Columns(new GridLength(204), Fill);
         Put(shell, Sidebar(), 0);
 
@@ -182,14 +207,17 @@ internal sealed class MainWindow : Window
         var header = Header(range);
         DockPanel.SetDock(header, Dock.Top);
         workspace.Children.Add(header);
-        var footer = Footer(items);
+        var footer = Footer(items, unscheduled.Length);
         DockPanel.SetDock(footer, Dock.Bottom);
         workspace.Children.Add(footer);
         var content = view == AgendaView.Month ? Month(range, items) : Timeline(range, items, desiredOffset);
         var card = Box(content, radius: 11, stroke: Line);
         card.ClipToBounds = true;
-        card.Margin = new(20, 0, 20, 0);
-        workspace.Children.Add(card);
+        var agendaBody = Columns(Fill, GridLength.Auto);
+        agendaBody.Margin = new(20, 0, 20, 0);
+        AddUnscheduledDrawer(agendaBody, unscheduled);
+        Put(agendaBody, card, 0);
+        workspace.Children.Add(agendaBody);
         Put(shell, workspace, 1);
         frame.Content = shell;
     }
@@ -377,12 +405,11 @@ internal sealed class MainWindow : Window
         return panel;
     }
 
-    private FrameworkElement Footer(Entry[] items)
+    private FrameworkElement Footer(Entry[] items, int unscheduled)
     {
         var errors = new[] { state.ActionError, feed.Error, state.TodoistError, state.StorageError }
             .OfType<string>().ToArray();
         var count = $"{items.Count(x => !x.IsTask)} událostí · {items.Count(x => x.IsTask)} úkolů";
-        var unscheduled = state.Tasks.Count(x => x.Start is null);
         var grid = Columns(Fill, GridLength.Auto);
         grid.Margin = new(21, 5, 21, 7);
         var status = errors.Length > 0 ? string.Join("  •  ", errors)
@@ -390,34 +417,106 @@ internal sealed class MainWindow : Window
         var label = Wrap(status, 12, errors.Length > 0 ? Danger : Muted);
         label.MinHeight = 27;
         Put(grid, label, 0);
-        if (unscheduled > 0)
-            Put(grid, Button($"Bez termínu ({unscheduled})", ShowUnscheduled, Backdrop, Muted, height: 28), 1);
+        if (state.HasTodoist || state.Demo || unscheduledOpen)
+        {
+            var drawerButton = Button($"Bez termínu ({unscheduled})", ToggleUnscheduled,
+                unscheduledOpen ? Soft : Backdrop, unscheduledOpen ? Accent : Muted, height: 28);
+            AutomationProperties.SetItemStatus(drawerButton, unscheduledOpen ? "Panel otevřený" : "Panel zavřený");
+            Put(grid, drawerButton, 1);
+        }
         return grid;
     }
 
-    private void ShowUnscheduled()
+    private void ToggleUnscheduled()
     {
-        var dialog = new Window
-        {
-            Owner = this, Title = "Úkoly bez termínu", Width = 470, Height = 485, ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush(Surface)
-        };
-        ThemeTitleBar(dialog);
+        drawerAnimationStart = unscheduledHost?.ActualWidth ?? 0;
+        unscheduledOpen = !unscheduledOpen;
+        Render();
+    }
+
+    private void AddUnscheduledDrawer(Grid agendaBody, Entry[] unscheduled)
+    {
+        var animationStart = drawerAnimationStart;
+        drawerAnimationStart = null;
+        unscheduledHost = null;
+        unscheduledScroll = null;
+        if (!unscheduledOpen && animationStart is not > 0) return;
+
+        var heading = Columns(Fill, GridLength.Auto);
+        Put(heading, Text("Bez termínu", 17, Ink, true), 0);
+        Put(heading, Button("×", ToggleUnscheduled, Backdrop, Muted, "Zavřít panel Bez termínu",
+            27, new Thickness(7, 0, 7, 0), 16), 1);
+        var hint = Wrap(view == AgendaView.Month ? "Přetáhněte úkol na den v kalendáři."
+            : "Přetáhněte úkol na vybraný čas.", 12, Muted);
+        hint.Margin = new(0, 5, 0, 10);
+        var header = Stack(heading, hint, Rule());
+        header.Margin = new(3, 0, 3, 5);
+        var content = new DockPanel();
+        DockPanel.SetDock(header, Dock.Top);
+        content.Children.Add(header);
+
         var panel = Stack();
-        panel.Margin = new(18);
-        void Load()
+        foreach (var task in unscheduled)
+            panel.Children.Add(ItemRow(task, focusDate, true));
+        if (unscheduled.Length == 0)
         {
-            panel.Children.Clear();
-            panel.Children.Add(Text("Úkoly bez termínu", 22, Ink, true));
-            foreach (var task in state.Tasks.Where(x => x.Start is null).OrderByDescending(x => x.Priority))
-                panel.Children.Add(ItemRow(task, DateTime.Today, true, dialog));
-            if (state.ActionError is { } error) panel.Children.Add(Wrap(error, 12, Danger));
+            var empty = Wrap(state.LoadingTasks ? "Načítám úkoly…" : "Žádné úkoly bez termínu.", 12, Muted);
+            empty.Margin = new(3, 7, 3, 7);
+            panel.Children.Add(empty);
         }
-        Load();
-        state.Changed += Load;
-        dialog.Closed += (_, _) => state.Changed -= Load;
-        dialog.Content = Scroll(panel);
-        dialog.ShowDialog();
+        var list = Scroll(panel);
+        unscheduledScroll = list;
+        list.Loaded += (_, _) => list.ScrollToVerticalOffset(unscheduledOffset);
+        list.ScrollChanged += (_, e) =>
+        {
+            if (unscheduledScroll == list && e.VerticalChange != 0) unscheduledOffset = e.VerticalOffset;
+        };
+        content.Children.Add(list);
+
+        const double gap = 10;
+        double DrawerWidth(double available) => Math.Clamp(available * 0.28, 180, 277);
+        var width = DrawerWidth(Math.Max(0, (ActualWidth > 0 ? ActualWidth : Width) - 244));
+        var open = unscheduledOpen;
+        var slide = new TranslateTransform();
+        var drawer = Box(content, radius: 11, padding: new(10), stroke: Line);
+        drawer.Width = width - gap;
+        drawer.HorizontalAlignment = HorizontalAlignment.Right;
+        drawer.RenderTransform = slide;
+        var host = new Border
+        {
+            Child = drawer, ClipToBounds = true, Width = open ? width : 0,
+            IsEnabled = open, IsHitTestVisible = open
+        };
+        AutomationProperties.SetName(host, "Panel úkolů bez termínu");
+        unscheduledHost = host;
+        Put(agendaBody, host, 1);
+        var animating = animationStart is { } from && from != host.Width && SystemParameters.ClientAreaAnimation;
+        if (animating)
+        {
+            var target = host.Width;
+            var curve = new CubicEase { EasingMode = EasingMode.EaseOut };
+            DoubleAnimation Motion(double begin, double end) => new(begin, end, TimeSpan.FromMilliseconds(205))
+                { EasingFunction = curve, FillBehavior = FillBehavior.Stop };
+            var resize = Motion(animationStart!.Value, target);
+            resize.Completed += (_, _) =>
+            {
+                animating = false;
+                if (!open) host.Visibility = Visibility.Collapsed;
+                else SizeDrawer(agendaBody.ActualWidth);
+            };
+            host.BeginAnimation(WidthProperty, resize);
+            slide.BeginAnimation(TranslateTransform.XProperty,
+                Motion(width - animationStart.Value, width - target));
+        }
+        else if (!open) host.Visibility = Visibility.Collapsed;
+        agendaBody.SizeChanged += (_, e) => { if (open && !animating) SizeDrawer(e.NewSize.Width); };
+
+        void SizeDrawer(double available)
+        {
+            var fitted = DrawerWidth(available);
+            drawer.Width = fitted - gap;
+            host.Width = fitted;
+        }
     }
 
     private void OpenItem(Entry item, DateTime day, Window owner)
@@ -454,7 +553,7 @@ internal sealed class MainWindow : Window
 
     private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day)
     {
-        if (!state.CanEdit(item) || item.Start is null || state.IsPending(item)) return;
+        if (!state.CanEdit(item) || (!item.IsTask && item.Start is null) || state.IsPending(item)) return;
         Point? start = null;
         target.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(target);
         target.PreviewMouseLeftButtonUp += (_, _) => start = null;
@@ -661,6 +760,20 @@ internal sealed class MainWindow : Window
             field.Children.Add(element);
             field.SizeChanged += (_, _) => Adjust();
             Adjust();
+        }
+
+        var endOfWork = state.Preferences.WorkEndMinutes * HourHeight / 60;
+        ShadeOutsideWork(0, WorkStartOffset);
+        ShadeOutsideWork(endOfWork, field.Height);
+
+        void ShadeOutsideWork(double start, double end)
+        {
+            if (start >= end) return;
+            var shade = Box(background: Backdrop);
+            shade.Height = end - start;
+            shade.Opacity = 0.78;
+            shade.IsHitTestVisible = false;
+            Place(shade, start, 0);
         }
 
         for (var halfHour = 0; halfHour < 48; halfHour++)
@@ -884,7 +997,7 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, Window? owner = null)
+    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact)
     {
         var bg = item.IsTask ? TaskList : CalendarList;
         var row = Columns(GridLength.Auto, Fill);
@@ -902,8 +1015,10 @@ internal sealed class MainWindow : Window
             Put(row, mark, 0);
         }
         var time = !item.AllDay && item.Start is { } start ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
-        var open = Button(time + item.Title, () => OpenItem(item, day, owner ?? this), bg, Ink,
-            ItemDetails(item, day), compact ? 31 : 26, new(2, 0, 2, 0), 11);
+        var hint = ItemDetails(item, day);
+        if (item.IsTask && item.Start is null) hint += "\nPřetažením úkol naplánujete";
+        var open = Button(time + item.Title, () => OpenItem(item, day, this), bg, Ink,
+            hint, compact ? 31 : 26, new(2, 0, 2, 0), 11);
         if (compact)
             open.Content = Stack(Text(time + item.Title, 11, Ink, true), Text(item.Source, 10, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;

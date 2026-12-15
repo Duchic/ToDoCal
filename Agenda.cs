@@ -88,7 +88,10 @@ internal static class Agenda
 
     public static Entry Reschedule(Entry entry, DateTime grabbedDay, DateTime target, bool keepTime)
     {
-        if (entry.Start is not { } oldStart) return entry;
+        if (entry.Start is not { } oldStart)
+            return entry.IsTask
+                ? entry with { Start = keepTime ? target.Date : target, End = null, AllDay = keepTime }
+                : entry;
         var targetDay = target.Date.AddDays((oldStart.Date - grabbedDay.Date).Days);
         var allDay = keepTime && entry.AllDay;
         var start = targetDay.Add(keepTime ? oldStart.TimeOfDay : target.TimeOfDay);
@@ -98,11 +101,11 @@ internal static class Agenda
         return entry with { Start = start, End = length is { } span ? start + span : null, AllDay = allDay };
     }
 
-    public static DayRange Range(DateTime day, AgendaView view) => view switch
+    public static DayRange Range(DateTime day, AgendaView view, bool hideWeekends = false) => view switch
     {
         AgendaView.Day => new(day.Date, 1),
         AgendaView.ThreeDays => new(day.Date, 3),
-        AgendaView.Week => new(WeekStart(day), 7),
+        AgendaView.Week => new(WeekStart(day), hideWeekends ? 5 : 7),
         _ => MonthRange(day)
     };
 

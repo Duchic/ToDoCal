@@ -1,9 +1,10 @@
 using System;
-using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -66,18 +67,25 @@ internal static class DesktopPlacement
 internal sealed class TrayWindow : Window
 {
     private readonly AppState state;
-    private readonly Action showMain;
+    private readonly Action openAccounts;
     private readonly CalendarFeed feed;
+    private readonly DockPanel dock = new();
+    private readonly ContentControl heading = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly ContentControl composer = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly TextBlock quickStatus = Wrap("", 12, LightSecondary);
+    private readonly Button addTask;
+    private ScrollViewer? overview;
+    private Button? cancelDraft;
     private DateTime focusDate = DateTime.Today;
     private DateTime hiddenAt;
     private DateTime? renderedDay;
     private System.Drawing.Point anchor;
     private bool shown;
 
-    public TrayWindow(AppState state, Action showMain)
+    public TrayWindow(AppState state, Action showMain, Action openAccounts)
     {
         this.state = state;
-        this.showMain = showMain;
+        this.openAccounts = openAccounts;
         feed = new(state, Render);
         Title = "ToDoCal · Denní přehled";
         Width = 406;
@@ -91,8 +99,29 @@ internal sealed class TrayWindow : Window
         Background = System.Windows.Media.Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI");
         UseLayoutRounding = true;
+        DockPanel.SetDock(heading, Dock.Top);
+        dock.Children.Add(heading);
+        var actions = Columns(Fill, GridLength.Auto);
+        var open = Button("Otevřít ToDoCal  ↗", () => { Hide(); showMain(); }, DarkPanel, LightText, height: 32);
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        Put(actions, open, 0);
+        addTask = Button("+ Úkol", () => _ = OpenQuickAddAsync(), AccentFill, OnAccent,
+            "Přidat úkol do Todoistu", height: 32);
+        Put(actions, addTask, 1);
+        quickStatus.Margin = new(0, 0, 0, 7);
+        quickStatus.Visibility = Visibility.Collapsed;
+        var footer = Stack(composer, quickStatus, actions);
+        footer.Margin = new(0, 10, 0, 0);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        dock.Children.Add(footer);
+        Content = Box(dock, Dark, 13, new(16, 13, 16, 14), DarkLine);
         state.Changed += () => { if (shown) Render(); };
-        state.AccountsChanged += async () => await RefreshIfOpenAsync();
+        state.AccountsChanged += async () =>
+        {
+            CloseQuickAdd();
+            SetQuickStatus(null);
+            await RefreshIfOpenAsync();
+        };
         state.CalendarChanged += async () => await RefreshIfOpenAsync();
         state.EventSaved += feed.ApplyChange;
         Deactivated += (_, _) =>
@@ -108,9 +137,16 @@ internal sealed class TrayWindow : Window
             feed.Cancel();
         };
         SizeChanged += (_, _) => { if (shown && IsVisible) DesktopPlacement.AnchorPopup(this, anchor); };
-        PreviewKeyDown += (_, e) =>
+        KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) Hide();
+            if (e.Key == Key.Escape)
+            {
+                if (composer.Content is null) Hide();
+                else if (cancelDraft?.IsEnabled == true) CloseQuickAdd();
+                e.Handled = true;
+                return;
+            }
+            if (composer.Content is not null) return;
             if (e.Key == Key.Left) Navigate(focusDate.AddDays(-1));
             if (e.Key == Key.Right) Navigate(focusDate.AddDays(1));
         };
@@ -192,22 +228,154 @@ internal sealed class TrayWindow : Window
         foreach (var error in new[] { state.ActionError, feed.Error, state.TodoistError }.OfType<string>())
             body.Children.Add(Empty(error, "#FFADBC"));
         var scroll = Scroll(body);
-        var previousOffset = renderedDay == day && Content is Border { Child: DockPanel old } &&
-            old.Children[^1] is ScrollViewer oldScroll
-            ? oldScroll.VerticalOffset : 0;
+        var previousOffset = renderedDay == day ? overview?.VerticalOffset ?? 0 : 0;
         renderedDay = day;
         scroll.Loaded += (_, _) => scroll.ScrollToVerticalOffset(previousOffset);
 
-        var dock = new DockPanel();
-        DockPanel.SetDock(top, Dock.Top);
-        dock.Children.Add(top);
-        var open = Button("Otevřít ToDoCal  ↗", showMain, DarkPanel, LightText, height: 32);
-        open.HorizontalContentAlignment = HorizontalAlignment.Left;
-        open.Margin = new(0, 10, 0, 0);
-        DockPanel.SetDock(open, Dock.Bottom);
-        dock.Children.Add(open);
+        heading.Content = top;
+        if (overview is not null) dock.Children.Remove(overview);
+        overview = scroll;
         dock.Children.Add(scroll);
-        Content = Box(dock, Dark, 13, new(16, 13, 16, 14), DarkLine);
+    }
+
+    private async Task OpenQuickAddAsync()
+    {
+        if (composer.Content is not null || !addTask.IsEnabled) return;
+        if (!state.Demo && !state.HasTodoist)
+        {
+            Hide();
+            openAccounts();
+            return;
+        }
+
+        var projects = state.Projects.Where(project => project.Writable).ToArray();
+        if (projects.Length == 0)
+        {
+            addTask.IsEnabled = false;
+            SetQuickStatus("Načítám projekty Todoistu…");
+            await state.ReloadTasksAsync();
+            addTask.IsEnabled = true;
+            if (!shown) return;
+            projects = state.Projects.Where(project => project.Writable).ToArray();
+            if (projects.Length == 0)
+            {
+                SetQuickStatus(state.TodoistError ?? "Todoist nemá žádný dostupný projekt.", error: true);
+                return;
+            }
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        var title = QuickInput("Název úkolu");
+        var due = QuickInput("Termín, nepovinný");
+        due.ToolTip = "Například 18. 12. 2026. Prázdné pole znamená úkol bez termínu.";
+        var project = new ComboBox
+        {
+            ItemsSource = projects, SelectedItem = projects.FirstOrDefault(x => x.Primary)
+                ?? projects.FirstOrDefault(x => state.IsVisible(x, task: true)) ?? projects[0],
+            FontSize = 13, MinHeight = 30, Background = Brush(Dark), Foreground = Brush(LightText),
+            BorderBrush = Brush(DarkLine)
+        };
+        AutomationProperties.SetName(project, "Projekt Todoistu");
+        var fields = Columns(Fill, new GridLength(8), new GridLength(133));
+        fields.Margin = new(0, 8, 0, 0);
+        Put(fields, Stack(QuickLabel("Projekt Todoistu"), project), 0);
+        Put(fields, Stack(QuickLabel("Termín · nepovinný"), due), 2);
+        var save = Button("Přidat úkol", () => _ = SaveAsync(), AccentFill, OnAccent, height: 30);
+        save.IsDefault = true;
+        var cancel = Button("Zrušit", CloseQuickAdd, Dark, LightText, height: 30);
+        cancelDraft = cancel;
+        cancel.Margin = new(5, 0, 0, 0);
+        var useDay = Button("Vybraný den", () => due.Text = Agenda.Date(focusDate, "d. M. yyyy"), Dark, LightText,
+            "Vložit datum z denního přehledu", height: 30);
+        var buttons = Columns(Fill, GridLength.Auto);
+        buttons.Margin = new(0, 9, 0, 0);
+        Put(buttons, Row(save, cancel), 0);
+        Put(buttons, useDay, 1);
+        var form = Box(Stack(QuickLabel("Název úkolu"), title, fields, buttons), DarkPanel, 8, new(9), DarkLine);
+        form.Margin = new(0, 0, 0, 8);
+        form.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml")
+        });
+        title.Loaded += (_, _) => { if (IsActive) title.Focus(); };
+        title.TextChanged += (_, _) => SetQuickStatus(null);
+        due.TextChanged += (_, _) => SetQuickStatus(null);
+        project.SelectionChanged += (_, _) => SetQuickStatus(null);
+        SetQuickStatus(null);
+        addTask.Visibility = Visibility.Collapsed;
+        composer.Content = form;
+
+        async Task SaveAsync()
+        {
+            if (composer.Content is not Border currentForm || !currentForm.IsEnabled) return;
+            if (string.IsNullOrWhiteSpace(title.Text))
+            {
+                SetQuickStatus("Zadejte název úkolu.", error: true);
+                title.Focus();
+                return;
+            }
+            if (project.SelectedItem is not AgendaGroup target) return;
+
+            DateTime? start = null;
+            if (!string.IsNullOrWhiteSpace(due.Text))
+            {
+                if (!DateOnly.TryParseExact(due.Text, ["d.M.yyyy", "yyyy-MM-dd"], Agenda.Czech,
+                    DateTimeStyles.AllowWhiteSpaces, out var date))
+                {
+                    SetQuickStatus("Zadejte datum ve formátu d. m. rrrr, nebo nechte termín prázdný.", error: true);
+                    due.Focus();
+                    return;
+                }
+                start = date.ToDateTime(TimeOnly.MinValue);
+            }
+
+            currentForm.IsEnabled = false;
+            SetQuickStatus("Ukládám úkol…");
+            var problem = await state.SaveAsync(new(id, title.Text.Trim(), target.Name, start, null,
+                AllDay: start is not null, Priority: 1, GroupId: target.Id), null);
+            if (composer.Content != currentForm) return;
+            if (problem is not null)
+            {
+                currentForm.IsEnabled = true;
+                SetQuickStatus(problem, error: true);
+                return;
+            }
+            CloseQuickAdd();
+            SetQuickStatus(start is { } day ? $"Úkol přidán na {Agenda.Date(day, "d. M. yyyy")}." : "Úkol přidán bez termínu.");
+        }
+    }
+
+    private static TextBlock QuickLabel(string label)
+    {
+        var text = Text(label, 12, LightSecondary, true);
+        text.Margin = new(0, 0, 0, 3);
+        return text;
+    }
+
+    private static TextBox QuickInput(string label)
+    {
+        var input = new TextBox
+        {
+            FontSize = 13, MinHeight = 30, Padding = new(6, 4, 6, 4), Background = Brush(Dark),
+            Foreground = Brush(LightText), CaretBrush = Brush(LightText), BorderBrush = Brush(DarkLine)
+        };
+        AutomationProperties.SetName(input, label);
+        return input;
+    }
+
+    private void CloseQuickAdd()
+    {
+        cancelDraft = null;
+        composer.Content = null;
+        addTask.Visibility = Visibility.Visible;
+        SetQuickStatus(null);
+    }
+
+    private void SetQuickStatus(string? message, bool error = false)
+    {
+        quickStatus.Text = message ?? "";
+        quickStatus.Foreground = Brush(error ? "#FFADBC" : LightSecondary);
+        quickStatus.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static FrameworkElement Section(string title, int count)

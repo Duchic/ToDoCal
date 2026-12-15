@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ using static ToDoCal.Ui;
 
 namespace ToDoCal;
 
-internal enum SettingsPage { Appearance, Accounts }
+internal enum SettingsPage { Appearance, WorkHours, Accounts }
 
 internal sealed class SettingsWindow : Window
 {
@@ -56,11 +57,13 @@ internal sealed class SettingsWindow : Window
     {
         root.Children.Clear();
         root.Children.Add(Text("Nastavení", 24, Ink, true));
-        var tabs = Row(Tab("Vzhled", SettingsPage.Appearance), Tab("Připojení účtů", SettingsPage.Accounts));
+        var tabs = Row(Tab("Vzhled", SettingsPage.Appearance), Tab("Pracovní hodiny", SettingsPage.WorkHours),
+            Tab("Připojení účtů", SettingsPage.Accounts));
         tabs.Margin = new(0, 9, 0, 0);
         root.Children.Add(tabs);
 
         if (page == SettingsPage.Appearance) AddAppearance();
+        else if (page == SettingsPage.WorkHours) AddWorkHours();
         else AddAccounts();
 
         var bottom = Row();
@@ -130,6 +133,87 @@ internal sealed class SettingsWindow : Window
             Content = Text(label, 14), GroupName = "Appearance", IsChecked = selected,
             Foreground = Brush(Ink), Padding = new(5, 0, 0, 0), Margin = new(0, 0, 18, 0)
         };
+    }
+
+    private void AddWorkHours()
+    {
+        var start = TimeField("Začátek pracovního dne", state.Preferences.WorkStartMinutes);
+        var end = TimeField("Konec pracovního dne", state.Preferences.WorkEndMinutes);
+        var hours = Columns(Fill, new GridLength(12), Fill);
+        hours.Margin = new(0, 10, 0, 0);
+        Put(hours, start.Field, 0);
+        Put(hours, end.Field, 2);
+
+        var weekends = new CheckBox
+        {
+            Content = Text("Skrýt víkendy v týdenním přehledu", 14),
+            IsChecked = state.Preferences.HideWeekends, Margin = new(0, 12, 0, 0)
+        };
+        var feedback = Wrap("", 13, Muted);
+        feedback.Margin = new(0, 8, 0, 0);
+        feedback.Visibility = Visibility.Collapsed;
+        var save = Button("Uložit pracovní hodiny", Save, AccentFill, OnAccent);
+        save.HorizontalAlignment = HorizontalAlignment.Left;
+        save.Margin = new(0, 12, 0, 0);
+        AddCard(Stack(Text("Pracovní hodiny", 16, Ink, true),
+            Wrap("Časová osa se otevírá na začátku pracovního dne. Hodiny mimo tento rozsah jsou podbarvené.", 13, Muted),
+            hours, weekends, save, feedback));
+
+        void Save()
+        {
+            if (!TryReadTime(start.Input.Text, out var from) || !TryReadTime(end.Input.Text, out var to))
+            {
+                ShowFeedback("Zadejte časy ve formátu HH:mm.", Danger);
+                return;
+            }
+            if (!UserSettings.ValidWorkHours(from, to))
+            {
+                ShowFeedback("Konec pracovního dne musí být později než začátek.", Danger);
+                return;
+            }
+            try
+            {
+                state.SetWorkHours(from, to, weekends.IsChecked == true);
+                start.Input.Text = FormatTime(from);
+                end.Input.Text = FormatTime(to);
+                ShowFeedback("Pracovní hodiny jsou uložené.", Muted);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowFeedback("Pracovní hodiny se nepodařilo uložit.", Danger);
+            }
+        }
+
+        void ShowFeedback(string message, string color)
+        {
+            feedback.Text = message;
+            feedback.Foreground = Brush(color);
+            feedback.Visibility = Visibility.Visible;
+        }
+
+        static (StackPanel Field, TextBox Input) TimeField(string label, int minutes)
+        {
+            var input = new TextBox
+            {
+                Text = FormatTime(minutes), FontSize = 14, Padding = new(7, 5, 7, 5), Margin = new(0, 4, 0, 0),
+                Background = Brush(Backdrop), Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
+            };
+            AutomationProperties.SetName(input, label);
+            return (Stack(Text(label, 13, Ink, true), input), input);
+        }
+
+        static string FormatTime(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
+
+        static bool TryReadTime(string text, out int minutes)
+        {
+            text = text.Trim();
+            minutes = 24 * 60;
+            if (text == "24:00") return true;
+            if (!TimeOnly.TryParseExact(text, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var time)) return false;
+            minutes = time.Hour * 60 + time.Minute;
+            return true;
+        }
     }
 
     private void AddAccounts()
