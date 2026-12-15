@@ -22,6 +22,10 @@ internal sealed class MainWindow : Window
     private ScrollViewer? sourcesScroll;
     private double sourcesOffset;
     private DateTime lastDragScroll;
+    private FrameworkElement? dropPreviewTarget;
+    private Action? clearDropPreview;
+    private bool dragging;
+    private bool renderAfterDrag;
     private double desiredOffset = HourHeight * 8;
     private Border? clockLine;
     private SettingsWindow? settings;
@@ -57,6 +61,7 @@ internal sealed class MainWindow : Window
         state.EventSaved += feed.ApplyChange;
         PreviewKeyDown += (_, e) =>
         {
+            if (dragging) return;
             if (e.Key == Key.F11 || (fullscreen && e.Key == Key.Escape))
             {
                 ToggleFullscreen();
@@ -152,6 +157,11 @@ internal sealed class MainWindow : Window
 
     private void Render()
     {
+        if (dragging)
+        {
+            renderAfterDrag = true;
+            return;
+        }
         clockLine = null;
         var range = Agenda.Range(focusDate, view);
         var items = state.GetEntries(range, feed.Events).ToArray();
@@ -432,7 +442,7 @@ internal sealed class MainWindow : Window
         new EntryEditor(owner, state, task, focusDate, item, groups).ShowDialog();
     }
 
-    private void EnableDrag(FrameworkElement target, Entry item, DateTime day)
+    private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day)
     {
         if (!state.CanEdit(item) || item.Start is null || state.IsPending(item)) return;
         Point? start = null;
@@ -446,33 +456,101 @@ internal sealed class MainWindow : Window
                 Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             start = null;
             e.Handled = true;
-            DragDrop.DoDragDrop(target, new DataObject(typeof(DraggedEntry), new DraggedEntry(item, day)), DragDropEffects.Move);
+            var opacity = card.Opacity;
+            lastDragScroll = default;
+            dragging = true;
+            card.Opacity = opacity * 0.42;
+            try
+            {
+                DragDrop.DoDragDrop(target, new DataObject(typeof(DraggedEntry), new DraggedEntry(item, day)), DragDropEffects.Move);
+            }
+            finally
+            {
+                ClearDropPreview();
+                card.Opacity = opacity;
+                dragging = false;
+                if (renderAfterDrag)
+                {
+                    renderAfterDrag = false;
+                    Render();
+                }
+            }
         };
     }
 
-    private void EnableDrop(FrameworkElement element, DateTime day, bool keepTime)
+    private void ClearDropPreview()
     {
-        element.AllowDrop = true;
-        element.DragOver += (_, e) =>
+        clearDropPreview?.Invoke();
+        clearDropPreview = null;
+        dropPreviewTarget = null;
+    }
+
+    private void EnableDayDrop(Border element, DateTime day)
+    {
+        var fill = element.Background;
+        var stroke = element.BorderBrush;
+        EnableDrop(element, day, keepTime: true,
+            (_, _) =>
+            {
+                element.Background = Brush(Soft);
+                element.BorderBrush = Brush(Accent);
+            },
+            () =>
+            {
+                element.Background = fill;
+                element.BorderBrush = stroke;
+            });
+    }
+
+    private void EnableDrop(FrameworkElement element, DateTime day, bool keepTime,
+        Action<Entry, DateTime> drawPreview, Action hidePreview)
+    {
+        (Entry Original, Entry Draft, DateTime Slot)? Destination(DragEventArgs e)
         {
-            e.Effects = e.Data.GetDataPresent(typeof(DraggedEntry)) ? DragDropEffects.Move : DragDropEffects.None;
+            if (e.Data.GetData(typeof(DraggedEntry)) is not DraggedEntry item) return null;
+            var slot = keepTime ? day : Agenda.DropTime(day, e.GetPosition(element).Y, HourHeight);
+            return (item.Item, Agenda.Reschedule(item.Item, item.Day, slot, keepTime), slot);
+        }
+
+        element.AllowDrop = true;
+        void Preview(object sender, DragEventArgs e)
+        {
             e.Handled = true;
-            if (keepTime || e.Effects == DragDropEffects.None || timeScroll is not { } viewer) return;
+            if (Destination(e) is not { } destination)
+            {
+                e.Effects = DragDropEffects.None;
+                return;
+            }
+            e.Effects = DragDropEffects.Move;
+            if (dropPreviewTarget != element)
+            {
+                ClearDropPreview();
+                dropPreviewTarget = element;
+                clearDropPreview = hidePreview;
+            }
+            drawPreview(destination.Draft, destination.Slot);
+
+            if (keepTime || timeScroll is not { } viewer) return;
             if ((DateTime.UtcNow - lastDragScroll).TotalMilliseconds < 65) return;
             var y = e.GetPosition(viewer).Y;
             var step = y < 28 ? -22 : y > viewer.ViewportHeight - 28 ? 22 : 0;
             if (step == 0) return;
             lastDragScroll = DateTime.UtcNow;
             viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
+        }
+        element.DragEnter += Preview;
+        element.DragOver += Preview;
+        element.DragLeave += (_, _) =>
+        {
+            if (dropPreviewTarget == element) ClearDropPreview();
         };
         element.Drop += (_, e) =>
         {
-            if (e.Data.GetData(typeof(DraggedEntry)) is not DraggedEntry item) return;
-            var destination = keepTime ? day : Agenda.DropTime(day, e.GetPosition(element).Y, HourHeight);
-            var updated = Agenda.Reschedule(item.Item, item.Day, destination, keepTime);
+            if (Destination(e) is not { } destination) return;
+            ClearDropPreview();
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
-            Dispatcher.BeginInvoke(() => _ = state.MoveAsync(item.Item, updated));
+            Dispatcher.BeginInvoke(() => _ = state.MoveAsync(destination.Original, destination.Draft));
         };
     }
 
@@ -512,7 +590,7 @@ internal sealed class MainWindow : Window
             list.MaxHeight = 125;
             list.MinHeight = 32;
             var lane = ColumnBorder(list, background);
-            EnableDrop(lane, day, keepTime: true);
+            EnableDayDrop(lane, day);
             Put(all, lane, index + 1);
         }
         if (hasAllDay) { top.Children.Add(all); top.Children.Add(Rule()); }
@@ -556,7 +634,6 @@ internal sealed class MainWindow : Window
             Background = Brush(day == DateTime.Today ? TodayTimeline :
                 day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? WeekendFill : Surface)
         };
-        EnableDrop(field, day, keepTime: false);
         void Place(FrameworkElement element, double start, double inset, double leftFraction = 0, double widthFraction = 1)
         {
             void Adjust()
@@ -574,9 +651,8 @@ internal sealed class MainWindow : Window
             Place(Rule(), hour * HourHeight, 0);
         var blocks = entries.Select(item =>
         {
-            var start = Math.Clamp((item.Start!.Value - day).TotalHours * HourHeight, 0, field.Height - 1);
-            var end = item.End is { } finish ? (finish - day).TotalHours * HourHeight : start + 46;
-            return (Item: item, Start: start, End: Math.Min(field.Height, Math.Max(start + 35, end)));
+            var (start, end) = TimeBounds(item, day);
+            return (Item: item, Start: start, End: end);
         }).OrderBy(x => x.Start).ThenByDescending(x => x.End).ToArray();
 
         for (var first = 0; first < blocks.Length;)
@@ -610,7 +686,58 @@ internal sealed class MainWindow : Window
             clockLine = new Border { Background = Brush("#DB5076"), Height = 2, IsHitTestVisible = false };
             Place(clockLine, DateTime.Now.TimeOfDay.TotalHours * HourHeight, 0);
         }
+        AddTimelineDropPreview(field, day);
         return ColumnBorder(field);
+    }
+
+    private static (double Start, double End) TimeBounds(Entry item, DateTime day)
+    {
+        const double dayHeight = 24 * HourHeight;
+        var start = Math.Clamp((item.Start!.Value - day).TotalHours * HourHeight, 0, dayHeight - 1);
+        var end = item.End is { } finish ? (finish - day).TotalHours * HourHeight : start + 46;
+        return (start, Math.Min(dayHeight, Math.Max(start + 35, end)));
+    }
+
+    private void AddTimelineDropPreview(Canvas field, DateTime day)
+    {
+        var caption = Text("", 11, OnAccent, true);
+        var title = Text("", 12, Accent, true);
+        title.VerticalAlignment = VerticalAlignment.Top;
+        var card = Box(title, Soft, 6, new Thickness(7, 4, 7, 3), Accent);
+        card.Opacity = 0.84;
+        var marker = new Border { Background = Brush(Accent), Height = 2 };
+        var tag = Box(caption, AccentFill, 4, new Thickness(6, 2, 6, 2));
+        foreach (var visual in new[] { card, marker, tag })
+        {
+            visual.IsHitTestVisible = false;
+            visual.ClipToBounds = true;
+            visual.Visibility = Visibility.Collapsed;
+            field.Children.Add(visual);
+        }
+        Canvas.SetLeft(card, 2);
+        Canvas.SetLeft(marker, 0);
+        Canvas.SetLeft(tag, 6);
+
+        EnableDrop(field, day, keepTime: false, (draft, slot) =>
+        {
+            var snappedY = slot.TimeOfDay.TotalHours * HourHeight;
+            var offset = timeScroll?.VerticalOffset ?? 0;
+            caption.Text = draft.Start == slot ? Agenda.Time(draft, day) : Agenda.Date(slot, "HH:mm");
+            Canvas.SetTop(marker, snappedY);
+            Canvas.SetTop(tag, snappedY - 21 >= offset ? snappedY - 21 : snappedY + 2);
+            marker.Width = field.ActualWidth;
+            tag.MaxWidth = Math.Max(0, field.ActualWidth - 12);
+            marker.Visibility = tag.Visibility = Visibility.Visible;
+
+            card.Visibility = draft.IsOn(day) ? Visibility.Visible : Visibility.Collapsed;
+            if (card.Visibility != Visibility.Visible) return;
+            var (start, end) = TimeBounds(draft, day);
+            card.Width = Math.Max(0, field.ActualWidth - 4);
+            card.Height = Math.Max(1, end - start - 2);
+            Canvas.SetTop(card, start + 1);
+            title.Text = draft.Title;
+            title.Visibility = card.Height >= 23 ? Visibility.Visible : Visibility.Collapsed;
+        }, () => card.Visibility = marker.Visibility = tag.Visibility = Visibility.Collapsed);
     }
 
     private FrameworkElement TimeCard(Entry item, DateTime day, double height)
@@ -626,7 +753,6 @@ internal sealed class MainWindow : Window
         var meta = $"{Agenda.Time(item, day)} · {item.Source}";
         var detail = Button(item.Title, () => OpenItem(item, day, this), "#00FFFFFF", color,
             ItemDetails(item, day), Math.Max(1, height - 2), new Thickness(0), 12);
-        EnableDrag(detail, item, day);
         detail.HorizontalContentAlignment = HorizontalAlignment.Left;
         if (height >= 32)
             detail.Content = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
@@ -636,6 +762,7 @@ internal sealed class MainWindow : Window
         card.BorderThickness = new(3, 0, 0, 0);
         card.Height = height;
         card.ClipToBounds = true;
+        EnableDrag(detail, card, item, day);
         return card;
     }
 
@@ -659,13 +786,13 @@ internal sealed class MainWindow : Window
         var time = !item.AllDay && item.Start is { } start ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
         var open = Button(time + item.Title, () => OpenItem(item, day, owner ?? this), bg, Ink,
             ItemDetails(item, day), compact ? 31 : 26, new(2, 0, 2, 0), 11);
-        EnableDrag(open, item, day);
         if (compact)
             open.Content = Stack(Text(time + item.Title, 11, Ink, true), Text(item.Source, 10, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
         Put(row, open, 1);
         var box = Box(row, bg, 5);
         box.Margin = new(3, 2, 3, 1);
+        EnableDrag(open, box, item, day);
         return box;
     }
 
@@ -704,7 +831,7 @@ internal sealed class MainWindow : Window
             cell.Children.Add(scroll);
             var border = Box(cell, bg, stroke: Line);
             border.BorderThickness = new(1, 1, 0, 0);
-            EnableDrop(border, day, keepTime: true);
+            EnableDayDrop(border, day);
             Put(month, border, index % 7, index / 7);
         }
         dock.Children.Add(month);
