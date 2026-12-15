@@ -1,0 +1,165 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using static ToDoCal.Ui;
+
+namespace ToDoCal;
+
+internal sealed class SettingsWindow : Window
+{
+    private readonly AppState state;
+    private readonly StackPanel root = Stack();
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? active;
+    private string? notice;
+    private bool error;
+
+    public SettingsWindow(AppState state)
+    {
+        this.state = state;
+        Title = "Připojení účtů · ToDoCal";
+        Width = 565;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        FontFamily = new FontFamily("Segoe UI");
+        Background = Brush(Backdrop);
+        root.Margin = new(20);
+        Content = root;
+        Closed += (_, _) => lifetime.Cancel();
+        Render();
+    }
+
+    private void Render()
+    {
+        root.Children.Clear();
+        root.Children.Add(Text("Připojení účtů", 24, Ink, true));
+
+        var google = Stack(Text("Google Kalendář", 16, Ink, true),
+            Wrap(state.HasGoogle ? "Účet je uložený. Kalendáře se načítají jen pro čtení."
+                : "Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače a přihlaste se u Googlu.", 13, Muted));
+        var googleButtons = Row(Button(state.HasGoogle ? "Připojit znovu" : "Vybrat soubor JSON", ConnectGoogle,
+            Accent, Surface), Button("Google Cloud", () => OpenLink(this, "https://console.cloud.google.com/auth/clients"), Backdrop));
+        if (state.HasGoogle)
+            googleButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
+            {
+                state.SetGoogle(null);
+                return Task.CompletedTask;
+            }, "Google Kalendář byl odpojen."), Backdrop));
+        googleButtons.Margin = new(0, 9, 0, 0);
+        google.Children.Add(googleButtons);
+        AddCard(google);
+
+        var todoist = Stack(Text("Todoist", 16, Ink, true),
+            Wrap(state.HasTodoist ? "Účet je uložený. Odškrtnutí se zapisuje do Todoistu."
+                : "Zadejte svůj API token z nastavení Todoistu.", 13, Muted));
+        var token = new PasswordBox { Margin = new(0, 8, 0, 0), Padding = new(6), FontSize = 14 };
+        System.Windows.Automation.AutomationProperties.SetName(token, "API token Todoistu");
+        todoist.Children.Add(token);
+        var todoistButtons = Row(
+            Button(state.HasTodoist ? "Uložit nový token" : "Připojit Todoist", () => ConnectTodoist(token), Accent, Surface),
+            Button("Otevřít nastavení", () => OpenLink(this, "https://app.todoist.com/app/settings/integrations/developer"), Backdrop));
+        if (state.HasTodoist)
+            todoistButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
+            {
+                state.SetTodoist(null);
+                return Task.CompletedTask;
+            }, "Todoist byl odpojen."), Backdrop));
+        todoistButtons.Margin = new(0, 9, 0, 0);
+        todoist.Children.Add(todoistButtons);
+        AddCard(todoist);
+        token.IsEnabled = googleButtons.IsEnabled = todoistButtons.IsEnabled = active is null;
+
+        var bottom = Row();
+        bottom.Margin = new(0, 12, 0, 0);
+        if ((state.HasTodoist || state.HasGoogle) && active is null)
+            bottom.Children.Add(Button(state.Demo ? "Zobrazit vlastní data" : "Zapnout ukázková data", () =>
+            {
+                state.SetDemo(!state.Demo);
+                Close();
+            }, Backdrop));
+        if (active is not null) bottom.Children.Add(Button("Zrušit připojování", () => active?.Cancel(), Backdrop));
+        bottom.Children.Add(Button("Hotovo", Close, Surface, stroke: Line));
+        root.Children.Add(bottom);
+        if (notice is not null)
+        {
+            var message = Wrap(notice, 13, error ? Danger : Muted);
+            message.Margin = new(0, 8, 0, 0);
+            root.Children.Add(message);
+        }
+    }
+
+    private void AddCard(StackPanel content)
+    {
+        var card = Box(content, radius: 9, padding: new(13), stroke: Line);
+        card.Margin = new(0, 10, 0, 0);
+        root.Children.Add(card);
+    }
+
+    private void ConnectGoogle()
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = "Klient OAuth z Google Cloud",
+            Filter = "JSON (*.json)|*.json",
+            CheckFileExists = true
+        };
+        if (picker.ShowDialog(this) != true) return;
+        _ = RunAsync(async cancel =>
+        {
+            var account = await GoogleCalendar.ConnectAsync(picker.FileName, cancel);
+            cancel.ThrowIfCancellationRequested();
+            state.SetGoogle(account);
+        }, "Google Kalendář byl připojen.", "Dokončete přihlášení v prohlížeči.");
+    }
+
+    private void ConnectTodoist(PasswordBox box)
+    {
+        var token = box.Password.Trim();
+        box.Clear();
+        if (token.Length == 0 || token.Contains('\n') || token.Contains('\r'))
+        {
+            notice = "Vložte platný API token.";
+            error = true;
+            Render();
+            return;
+        }
+        _ = RunAsync(async cancel =>
+        {
+            var tasks = await new Todoist(token).LoadAsync(cancel);
+            cancel.ThrowIfCancellationRequested();
+            state.SetTodoist(token, tasks);
+        }, "Todoist byl připojen.", "Ověřuji přístup k Todoistu…");
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> work, string success, string? pending = null)
+    {
+        if (active is not null) return;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        active = request;
+        request.CancelAfter(TimeSpan.FromMinutes(3));
+        notice = pending;
+        error = false;
+        Render();
+        try
+        {
+            await work(request.Token);
+            notice = success;
+        }
+        catch (Exception ex)
+        {
+            notice = Api.UserError(ex);
+            error = true;
+        }
+        finally
+        {
+            active = null;
+            if (!lifetime.IsCancellationRequested) Render();
+        }
+    }
+}

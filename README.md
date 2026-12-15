@@ -1,0 +1,40 @@
+# ToDoCal pro Windows
+
+Google Kalendář a Todoist v jednom českém desktopovém přehledu. Po prvním spuštění si lze vše vyzkoušet s ukázkovými daty.
+
+## Spuštění
+
+Otevřete `dist/ToDoCal.exe`. Sestavení je určené pro Windows x64 s [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+Ze zdrojů lze aplikaci spustit příkazem `dotnet run` z této složky. Pro sestavení spustitelné verze použijte .NET 10 SDK a příkaz:
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
+```
+
+## Ovládání
+
+- Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
+- Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
+- Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
+- Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
+- Úkoly s datem bez času se zobrazují nad časovou osou. Úkoly zcela bez termínu jsou v nabídce **Bez termínu** pod hlavním přehledem.
+- Zavřením hlavního okna zůstane aplikace u hodin. Úplně ji ukončíte pravým kliknutím na ikonu a volbou **Ukončit ToDoCal**.
+
+## Připojení účtů
+
+### Google Kalendář
+
+1. V [Google Cloud Console](https://console.cloud.google.com/) vytvořte nebo vyberte vlastní projekt a povolte [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
+2. V Google Auth Platform nastavte údaje aplikace a publikum. Pokud projekt používá režim testování, přidejte svůj účet do testovacích uživatelů. U externí aplikace v testovacím režimu Google obvykle vyžaduje nové přihlášení po sedmi dnech. [Podmínky platnosti tokenů](https://developers.google.com/identity/protocols/oauth2#expiration)
+3. V sekci [Clients](https://console.cloud.google.com/auth/clients) vytvořte klienta OAuth 2.0 typu **Desktop app** a stáhněte jeho konfigurační soubor JSON.
+4. V ToDoCal otevřete **Připojení účtů → Vybrat soubor JSON**. Vyberte stažený soubor a dokončete přihlášení v prohlížeči.
+
+Aplikace čte kalendáře, které jsou zapnuté v seznamu kalendářů vašeho účtu. Přístup můžete odebrat také v [nastavení účtu Google](https://myaccount.google.com/connections).
+
+### Todoist
+
+1. Otevřete v Todoistu **Nastavení → Integrace → Vývojář** a zkopírujte osobní API token. [Dokumentace Todoistu](https://developer.todoist.com/)
+2. V ToDoCal otevřete **Připojení účtů**, vložte token a klikněte na **Připojit Todoist**.
+
+Přístupové údaje se ukládají do Správce přihlašovacích údajů Windows pro aktuálního uživatele. Kalendář a otevřené úkoly zůstávají během běhu v paměti aplikace.

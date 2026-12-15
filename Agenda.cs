@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace ToDoCal;
+
+internal enum AgendaView { Day, ThreeDays, Week, Month }
+
+internal readonly record struct DayRange(DateTime Start, int Length)
+{
+    public DateTime End => Start.AddDays(Length);
+    public IEnumerable<DateTime> Days
+    {
+        get
+        {
+            for (var index = 0; index < Length; index++) yield return Start.AddDays(index);
+        }
+    }
+}
+
+internal sealed record Entry(
+    string Id, string Title, string Source, DateTime? Start, DateTime? End,
+    bool AllDay = false, int Priority = 0, string? Color = null,
+    string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null)
+{
+    public bool IsTask => Priority > 0;
+    public bool IsOn(DateTime day) => Start is { } start &&
+        (start.Date == day || (start < day.AddDays(1) && End is { } end && end > day));
+}
+
+internal static class Agenda
+{
+    public static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
+    public static DateTime WeekStart(DateTime day) => day.Date.AddDays(-((int)day.DayOfWeek + 6) % 7);
+    public static DateTime MonthStart(DateTime day) => new(day.Year, day.Month, 1);
+    public static string Date(DateTime day, string format) => day.ToString(format, Czech);
+    public static string Capital(string value) => value.Length == 0 ? value : char.ToUpper(value[0], Czech) + value[1..];
+
+    public static DayRange Range(DateTime day, AgendaView view) => view switch
+    {
+        AgendaView.Day => new(day.Date, 1),
+        AgendaView.ThreeDays => new(day.Date, 3),
+        AgendaView.Week => new(WeekStart(day), 7),
+        _ => MonthRange(day)
+    };
+
+    private static DayRange MonthRange(DateTime day)
+    {
+        var first = MonthStart(day);
+        var start = WeekStart(first);
+        var days = (first.AddMonths(1) - start).Days;
+        return new(start, (days + 6) / 7 * 7);
+    }
+
+    public static IEnumerable<Entry> ForDay(IEnumerable<Entry> items, DateTime day) =>
+        items.Where(x => x.IsOn(day)).OrderByDescending(x => x.AllDay)
+            .ThenBy(x => x.Start).ThenByDescending(x => x.Priority);
+
+    public static string Time(Entry item, DateTime day)
+    {
+        if (item.Start is not { } start) return "Bez termínu";
+        if (item.AllDay) return item.IsTask ? "Bez času" : "Celý den";
+        var from = start < day ? "00:00" : Date(start, "HH:mm");
+        if (item.End is not { } end) return from;
+        var to = end >= day.AddDays(1) ? "24:00" : Date(end, "HH:mm");
+        return $"{from}–{to}";
+    }
+
+    public static List<Entry> Demo(DayRange range, DateTime today)
+    {
+        List<Entry> items = [];
+        for (var day = range.Start; day < range.End; day = day.AddDays(1))
+        {
+            var key = Date(day, "yyyy-MM-dd");
+            void Event(string name, string calendar, double hour, double length, string color, string? location = null) =>
+                items.Add(new(key + name, name, calendar, day.AddHours(hour), day.AddHours(hour + length),
+                    Color: color, Location: location));
+            void Task(string name, string project, int priority, double? hour = null, double? length = null) =>
+                items.Add(new(key + name, name, project, day.AddHours(hour ?? 0),
+                    length is { } duration ? day.AddHours((hour ?? 0) + duration) : null, hour is null, priority));
+
+            if (day == today || day.DayOfWeek == DayOfWeek.Tuesday)
+            {
+                Event("Ranní plánování", "Práce", 9, 0.75, "#6554D9", "Online");
+                Event("Schůzka s klientem", "Práce", 11.5, 1, "#6554D9", "Zasedací místnost");
+                Event("Běh v parku", "Osobní", 17, 1, "#168776");
+                Task("Zkontrolovat návrh rozpočtu", "Práce", 4);
+                Task("Objednat dárek", "Osobní", 2);
+                Task("Poslat podklady týmu", "Projekt Atlas", 3, 14, 0.75);
+            }
+            else if (day == today.AddDays(1) || day.DayOfWeek == DayOfWeek.Wednesday)
+            {
+                Event("Blok na soustředění", "Práce", 9.5, 1.5, "#6554D9");
+                Event("Oběd s Petrou", "Osobní", 12, 1, "#168776");
+                Task("Připravit agendu", "Projekt Atlas", 3, 15, 0.75);
+            }
+            else if (day == today.AddDays(2) || day.DayOfWeek == DayOfWeek.Thursday)
+            {
+                Event("Týmový check-in", "Práce", 10, 0.75, "#6554D9");
+                Event("Nákup na víkend", "Osobní", 16, 1, "#168776");
+                Task("Uhradit fakturu", "Domácnost", 4);
+            }
+            else if (day.DayOfWeek == DayOfWeek.Monday)
+                items.Add(new(key + "planning", "Týdenní plán", "Práce", day, day.AddDays(1),
+                    AllDay: true, Color: "#6554D9"));
+            else if (day.DayOfWeek == DayOfWeek.Friday)
+                Event("Shrnutí týdne", "Práce", 10, 0.75, "#6554D9");
+        }
+        return items;
+    }
+}
