@@ -142,16 +142,23 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
 {
     private const string BaseUrl = "https://www.googleapis.com/calendar/v3/";
     private const string TokenUrl = "https://oauth2.googleapis.com/token";
-    private const string Scope = "https://www.googleapis.com/auth/calendar.readonly";
+    private const string CalendarListScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+    private const string EventsScope = "https://www.googleapis.com/auth/calendar.events.readonly";
+    private const string BundledClient = "ToDoCal.GoogleOAuthClient.json";
     private readonly HttpClient client = http ?? Api.Http;
     private readonly SemaphoreSlim tokenLock = new(1);
     private string? accessToken;
     private DateTimeOffset expires;
 
-    public static async Task<GoogleAccount> ConnectAsync(string jsonFile, CancellationToken cancel)
+    public static bool HasBundledClient => typeof(GoogleCalendar).Assembly.GetManifestResourceInfo(BundledClient) is not null;
+
+    public static async Task<GoogleAccount> ConnectAsync(string? jsonFile, CancellationToken cancel)
     {
-        await using var file = File.OpenRead(jsonFile);
-        using var json = await JsonDocument.ParseAsync(file, cancellationToken: cancel);
+        using var configuration = jsonFile is null
+            ? typeof(GoogleCalendar).Assembly.GetManifestResourceStream(BundledClient)
+                ?? throw new InvalidOperationException("V této verzi chybí konfigurace přihlášení ke Googlu.")
+            : File.OpenRead(jsonFile);
+        using var json = await JsonDocument.ParseAsync(configuration, cancellationToken: cancel);
         if (!json.RootElement.TryGetProperty("installed", out var installed) ||
             installed.Field("client_id") is not { Length: > 0 } id ||
             installed.Field("client_secret") is not { Length: > 0 } secret)
@@ -165,7 +172,8 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         var redirect = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/";
         Api.Open("https://accounts.google.com/o/oauth2/v2/auth?" + Api.Query(new Dictionary<string, string>
         {
-            ["client_id"] = id, ["redirect_uri"] = redirect, ["response_type"] = "code", ["scope"] = Scope,
+            ["client_id"] = id, ["redirect_uri"] = redirect, ["response_type"] = "code",
+            ["scope"] = $"{CalendarListScope} {EventsScope}",
             ["access_type"] = "offline", ["prompt"] = "consent", ["state"] = state,
             ["code_challenge"] = challenge, ["code_challenge_method"] = "S256"
         }));
@@ -176,6 +184,12 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
             ["client_id"] = id, ["client_secret"] = secret, ["code"] = code,
             ["code_verifier"] = verifier, ["redirect_uri"] = redirect, ["grant_type"] = "authorization_code"
         }, cancel);
+        if (tokens.RootElement.Field("scope") is { } grantedScopes)
+        {
+            var granted = grantedScopes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (!granted.Contains(CalendarListScope) || !granted.Contains(EventsScope))
+                throw new InvalidOperationException("V prohlížeči povolte čtení seznamu kalendářů i událostí.");
+        }
         var refresh = tokens.RootElement.Field("refresh_token") ??
             throw new InvalidOperationException("Google nevydal obnovovací token. Zkuste připojení zopakovat.");
         return new(id, secret, refresh);

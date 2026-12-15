@@ -40,11 +40,15 @@ internal sealed class SettingsWindow : Window
         root.Children.Clear();
         root.Children.Add(Text("Připojení účtů", 24, Ink, true));
 
-        var google = Stack(Text("Google Kalendář", 16, Ink, true),
-            Wrap(state.HasGoogle ? "Účet je uložený. Kalendáře se načítají jen pro čtení."
-                : "Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače a přihlaste se u Googlu.", 13, Muted));
-        var googleButtons = Row(Button(state.HasGoogle ? "Připojit znovu" : "Vybrat soubor JSON", ConnectGoogle,
-            Accent, Surface), Button("Google Cloud", () => OpenLink(this, "https://console.cloud.google.com/auth/clients"), Backdrop));
+        var directGoogle = GoogleCalendar.HasBundledClient;
+        var googleDescription = state.HasGoogle ? "Účet je uložený. Kalendáře se načítají jen pro čtení."
+            : directGoogle ? "Přihlaste se v prohlížeči a povolte čtení kalendářů a událostí."
+            : "Tato verze potřebuje soubor JSON klienta OAuth. Po jeho výběru se přihlásíte v prohlížeči.";
+        var google = Stack(Text("Google Kalendář", 16, Ink, true), Wrap(googleDescription, 13, Muted));
+        var googleButtons = directGoogle
+            ? Row(Button("Přihlásit přes Google", () => ConnectGoogle(null), Accent, Surface))
+            : Row(Button("Vybrat soubor JSON", PickGoogleClient, Accent, Surface),
+                Button("Google Cloud", () => OpenLink(this, "https://console.cloud.google.com/auth/clients"), Backdrop));
         if (state.HasGoogle)
             googleButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
             {
@@ -101,7 +105,7 @@ internal sealed class SettingsWindow : Window
         root.Children.Add(card);
     }
 
-    private void ConnectGoogle()
+    private void PickGoogleClient()
     {
         var picker = new OpenFileDialog
         {
@@ -109,10 +113,14 @@ internal sealed class SettingsWindow : Window
             Filter = "JSON (*.json)|*.json",
             CheckFileExists = true
         };
-        if (picker.ShowDialog(this) != true) return;
+        if (picker.ShowDialog(this) == true) ConnectGoogle(picker.FileName);
+    }
+
+    private void ConnectGoogle(string? jsonFile)
+    {
         _ = RunAsync(async cancel =>
         {
-            var account = await GoogleCalendar.ConnectAsync(picker.FileName, cancel);
+            var account = await GoogleCalendar.ConnectAsync(jsonFile, cancel);
             cancel.ThrowIfCancellationRequested();
             state.SetGoogle(account);
         }, "Google Kalendář byl připojen.", "Dokončete přihlášení v prohlížeči.");

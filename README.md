@@ -25,12 +25,26 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 
 ### Google Kalendář
 
+Pokud verze obsahuje konfiguraci OAuth vydavatele, v ToDoCal klikněte na **Připojení účtů → Přihlásit přes Google**. V prohlížeči vyberte účet, povolte čtení kalendářů a událostí a vraťte se do aplikace.
+
+Verzi bez přibalené konfigurace lze připojit pomocí vlastního klienta:
+
 1. V [Google Cloud Console](https://console.cloud.google.com/) vytvořte nebo vyberte vlastní projekt a povolte [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
 2. V Google Auth Platform nastavte údaje aplikace a publikum. Pokud projekt používá režim testování, přidejte svůj účet do testovacích uživatelů. U externí aplikace v testovacím režimu Google obvykle vyžaduje nové přihlášení po sedmi dnech. [Podmínky platnosti tokenů](https://developers.google.com/identity/protocols/oauth2#expiration)
 3. V sekci [Clients](https://console.cloud.google.com/auth/clients) vytvořte klienta OAuth 2.0 typu **Desktop app** a stáhněte jeho konfigurační soubor JSON.
 4. V ToDoCal otevřete **Připojení účtů → Vybrat soubor JSON**. Vyberte stažený soubor a dokončete přihlášení v prohlížeči.
 
 Aplikace čte kalendáře, které jsou zapnuté v seznamu kalendářů vašeho účtu. Přístup můžete odebrat také v [nastavení účtu Google](https://myaccount.google.com/connections).
+
+#### Sestavení s tlačítkem Přihlásit přes Google
+
+Vydavatel vytvoří klienta typu **Desktop app** jednou a při sestavení použije jeho soubor JSON. Do spustitelného souboru se přibalí identita desktopového klienta. Přihlášení jednotlivých uživatelů probíhá až při spuštění aplikace na jejich počítačích.
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:GoogleOAuthClientFile="C:/cesta/client_secret.json" -o dist
+```
+
+V Google Auth Platform aplikace žádá dva rozsahy, `https://www.googleapis.com/auth/calendar.calendarlist.readonly` a `https://www.googleapis.com/auth/calendar.events.readonly`. Pro veřejnou distribuci nastavte publikum a dokončete ověření Googlu, pokud ho projekt vyžaduje. [Ověření aplikací Google OAuth](https://support.google.com/cloud/answer/13463073)
 
 ### Todoist
 
