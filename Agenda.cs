@@ -40,6 +40,7 @@ internal sealed record Entry(
 
 internal static class Agenda
 {
+    public const int ResizeStepMinutes = 5;
     public static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
     public static DateTime WeekStart(DateTime day) => day.Date.AddDays(-((int)day.DayOfWeek + 6) % 7);
     public static DateTime MonthStart(DateTime day) => new(day.Year, day.Month, 1);
@@ -55,6 +56,34 @@ internal static class Agenda
     {
         var minutes = Math.Clamp(Math.Floor(position / hourHeight * 4) * 15, 0, 23 * 60 + 45);
         return day.AddMinutes(minutes);
+    }
+
+    public static DateTime TimelineEnd(Entry item)
+    {
+        var start = item.Start!.Value;
+        if (item.End is { } end && end > start) return end;
+        return start.AddMinutes(Math.Min(30, (start.Date.AddDays(1) - start).TotalMinutes));
+    }
+
+    public static bool CanResizeTaskOn(Entry item, DateTime day)
+    {
+        var limit = day.AddDays(1);
+        if (!item.IsTask || item.AllDay || item.Start is not { } start || start >= limit.AddMinutes(-1))
+            return false;
+        var end = TimelineEnd(item);
+        return end > day && end <= limit;
+    }
+
+    public static Entry ResizeTask(Entry item, DateTime day, double changeInMinutes)
+    {
+        if (!CanResizeTaskOn(item, day)) return item;
+        var steps = Math.Round(changeInMinutes / ResizeStepMinutes, MidpointRounding.AwayFromZero);
+        if (steps == 0) return item;
+        var earliest = Math.Clamp((item.Start!.Value - day).TotalMinutes + ResizeStepMinutes, 0, 1440);
+        var end = TimelineEnd(item);
+        var minutes = Math.Clamp((end - day).TotalMinutes + steps * ResizeStepMinutes, earliest, 1440);
+        var updated = day.AddMinutes(minutes);
+        return end == updated ? item : item with { End = updated };
     }
 
     public static Entry Reschedule(Entry entry, DateTime grabbedDay, DateTime target, bool keepTime)

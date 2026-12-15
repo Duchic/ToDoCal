@@ -293,12 +293,18 @@ internal sealed class AppState
         }
     }
 
-    public async Task MoveAsync(Entry original, Entry draft)
+    public Task MoveAsync(Entry original, Entry draft) =>
+        SaveAdjustmentAsync(original, draft, "Položku se nepodařilo přesunout.");
+
+    public Task ResizeTaskAsync(Entry original, Entry draft) =>
+        SaveAdjustmentAsync(original, draft, "Délku úkolu se nepodařilo změnit.");
+
+    private async Task SaveAdjustmentAsync(Entry original, Entry draft, string failure)
     {
         if (draft == original) return;
         var error = await SaveAsync(draft, original);
         if (error is null) return;
-        ActionError = "Položku se nepodařilo přesunout. " + error;
+        ActionError = failure + " " + error;
         Changed?.Invoke();
     }
 

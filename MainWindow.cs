@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using static ToDoCal.Ui;
@@ -24,6 +26,7 @@ internal sealed class MainWindow : Window
     private DateTime lastDragScroll;
     private FrameworkElement? dropPreviewTarget;
     private Action? clearDropPreview;
+    private Thumb? activeResizeGrip;
     private bool dragging;
     private bool renderAfterDrag;
     private double desiredOffset = HourHeight * 8;
@@ -35,6 +38,7 @@ internal sealed class MainWindow : Window
     private bool calendarsExpanded;
     private bool projectsExpanded;
     private sealed record DraggedEntry(Entry Item, DateTime Day);
+    private delegate void DrawTimelinePreview(Entry draft, DateTime slot, Border? resizingCard = null);
     public event Action? RefreshRequested;
     public event Action? TrayRequested;
 
@@ -61,6 +65,12 @@ internal sealed class MainWindow : Window
         state.EventSaved += feed.ApplyChange;
         PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Escape && activeResizeGrip is { } grip)
+            {
+                grip.CancelDrag();
+                e.Handled = true;
+                return;
+            }
             if (dragging) return;
             if (e.Key == Key.F11 || (fullscreen && e.Key == Key.Escape))
             {
@@ -468,14 +478,17 @@ internal sealed class MainWindow : Window
             {
                 ClearDropPreview();
                 card.Opacity = opacity;
-                dragging = false;
-                if (renderAfterDrag)
-                {
-                    renderAfterDrag = false;
-                    Render();
-                }
+                FinishDrag();
             }
         };
+    }
+
+    private void FinishDrag()
+    {
+        dragging = false;
+        if (!renderAfterDrag) return;
+        renderAfterDrag = false;
+        Render();
     }
 
     private void ClearDropPreview()
@@ -530,13 +543,7 @@ internal sealed class MainWindow : Window
             }
             drawPreview(destination.Draft, destination.Slot);
 
-            if (keepTime || timeScroll is not { } viewer) return;
-            if ((DateTime.UtcNow - lastDragScroll).TotalMilliseconds < 65) return;
-            var y = e.GetPosition(viewer).Y;
-            var step = y < 28 ? -22 : y > viewer.ViewportHeight - 28 ? 22 : 0;
-            if (step == 0) return;
-            lastDragScroll = DateTime.UtcNow;
-            viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
+            if (!keepTime && timeScroll is { } viewer) ScrollDuringDrag(viewer, e.GetPosition(viewer).Y);
         }
         element.DragEnter += Preview;
         element.DragOver += Preview;
@@ -552,6 +559,15 @@ internal sealed class MainWindow : Window
             e.Handled = true;
             Dispatcher.BeginInvoke(() => _ = state.MoveAsync(destination.Original, destination.Draft));
         };
+    }
+
+    private void ScrollDuringDrag(ScrollViewer viewer, double y)
+    {
+        if ((DateTime.UtcNow - lastDragScroll).TotalMilliseconds < 65) return;
+        var step = y < 28 ? -22 : y > viewer.ViewportHeight - 28 ? 22 : 0;
+        if (step == 0) return;
+        lastDragScroll = DateTime.UtcNow;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
     }
 
     private static Grid DaysGrid(int count, bool gutter = false)
@@ -647,8 +663,13 @@ internal sealed class MainWindow : Window
             Adjust();
         }
 
-        for (var hour = 0; hour < 24; hour++)
-            Place(Rule(), hour * HourHeight, 0);
+        for (var halfHour = 0; halfHour < 48; halfHour++)
+        {
+            var line = Rule();
+            if (halfHour % 2 == 1) line.Opacity = 0.53;
+            Place(line, halfHour * HourHeight / 2, 0);
+        }
+        var preview = AddTimelineDropPreview(field, day);
         var blocks = entries.Select(item =>
         {
             var (start, end) = TimeBounds(item, day);
@@ -676,7 +697,7 @@ internal sealed class MainWindow : Window
             for (var i = first; i < next; i++)
             {
                 var block = blocks[i];
-                var card = TimeCard(block.Item, day, Math.Max(1, block.End - block.Start - 2));
+                var card = TimeCard(block.Item, day, CardHeight(block.Start, block.End), field, preview);
                 Place(card, block.Start + 1, 2, (double)positions[i - first] / laneEnds.Count, 1.0 / laneEnds.Count);
             }
             first = next;
@@ -686,19 +707,20 @@ internal sealed class MainWindow : Window
             clockLine = new Border { Background = Brush("#DB5076"), Height = 2, IsHitTestVisible = false };
             Place(clockLine, DateTime.Now.TimeOfDay.TotalHours * HourHeight, 0);
         }
-        AddTimelineDropPreview(field, day);
         return ColumnBorder(field);
     }
+
+    private static double CardHeight(double start, double end) => Math.Max(1, end - start - 2);
 
     private static (double Start, double End) TimeBounds(Entry item, DateTime day)
     {
         const double dayHeight = 24 * HourHeight;
         var start = Math.Clamp((item.Start!.Value - day).TotalHours * HourHeight, 0, dayHeight - 1);
-        var end = item.End is { } finish ? (finish - day).TotalHours * HourHeight : start + 46;
-        return (start, Math.Min(dayHeight, Math.Max(start + 35, end)));
+        var end = (Agenda.TimelineEnd(item) - day).TotalHours * HourHeight;
+        return (start, Math.Clamp(end, start, dayHeight));
     }
 
-    private void AddTimelineDropPreview(Canvas field, DateTime day)
+    private (DrawTimelinePreview Draw, Action Hide) AddTimelineDropPreview(Canvas field, DateTime day)
     {
         var caption = Text("", 11, OnAccent, true);
         var title = Text("", 12, Accent, true);
@@ -712,58 +734,154 @@ internal sealed class MainWindow : Window
             visual.IsHitTestVisible = false;
             visual.ClipToBounds = true;
             visual.Visibility = Visibility.Collapsed;
+            Panel.SetZIndex(visual, 1);
             field.Children.Add(visual);
         }
-        Canvas.SetLeft(card, 2);
-        Canvas.SetLeft(marker, 0);
-        Canvas.SetLeft(tag, 6);
+        EnableDrop(field, day, keepTime: false, (draft, slot) => Draw(draft, slot), Hide);
+        return (Draw, Hide);
 
-        EnableDrop(field, day, keepTime: false, (draft, slot) =>
+        void Draw(Entry draft, DateTime slot, Border? resizingCard = null)
         {
-            var snappedY = slot.TimeOfDay.TotalHours * HourHeight;
+            var snappedY = Math.Clamp((slot - day).TotalHours * HourHeight, 0, field.Height - marker.Height);
             var offset = timeScroll?.VerticalOffset ?? 0;
-            caption.Text = draft.Start == slot ? Agenda.Time(draft, day) : Agenda.Date(slot, "HH:mm");
+            var left = resizingCard is null ? 0 : Canvas.GetLeft(resizingCard);
+            var width = resizingCard?.ActualWidth ?? field.ActualWidth;
+            caption.Text = resizingCard is not null || draft.Start == slot ? Agenda.Time(draft, day) : Agenda.Date(slot, "HH:mm");
+            Canvas.SetLeft(card, left + 2);
+            Canvas.SetLeft(marker, left);
+            Canvas.SetLeft(tag, left + 5);
             Canvas.SetTop(marker, snappedY);
             Canvas.SetTop(tag, snappedY - 21 >= offset ? snappedY - 21 : snappedY + 2);
-            marker.Width = field.ActualWidth;
-            tag.MaxWidth = Math.Max(0, field.ActualWidth - 12);
+            marker.Width = width;
+            tag.MaxWidth = Math.Max(0, field.ActualWidth - left - 11);
             marker.Visibility = tag.Visibility = Visibility.Visible;
 
             card.Visibility = draft.IsOn(day) ? Visibility.Visible : Visibility.Collapsed;
             if (card.Visibility != Visibility.Visible) return;
             var (start, end) = TimeBounds(draft, day);
-            card.Width = Math.Max(0, field.ActualWidth - 4);
-            card.Height = Math.Max(1, end - start - 2);
+            card.Width = Math.Max(0, width - 4);
+            card.Height = CardHeight(start, end);
             Canvas.SetTop(card, start + 1);
             title.Text = draft.Title;
             title.Visibility = card.Height >= 23 ? Visibility.Visible : Visibility.Collapsed;
-        }, () => card.Visibility = marker.Visibility = tag.Visibility = Visibility.Collapsed);
+        }
+
+        void Hide() => card.Visibility = marker.Visibility = tag.Visibility = Visibility.Collapsed;
     }
 
-    private FrameworkElement TimeCard(Entry item, DateTime day, double height)
+    private FrameworkElement TimeCard(Entry item, DateTime day, double height, Canvas field,
+        (DrawTimelinePreview Draw, Action Hide) preview)
     {
+        var canResize = Agenda.CanResizeTaskOn(item, day) && state.CanEdit(item) && !state.IsPending(item);
+        var gripHeight = canResize ? Math.Min(8, height / 3) : 0;
+        var bodyHeight = Math.Max(1, height - gripHeight);
         var grid = Columns(GridLength.Auto, Fill);
-        if (item.IsTask)
+        if (item.IsTask && bodyHeight >= 16)
         {
             var check = Check(item, state);
+            check.Height = check.Width = Math.Min(20, bodyHeight);
             check.Margin = new(0, 0, 4, 0);
             Put(grid, check, 0);
         }
         var color = item.IsTask ? Priority(item.Priority).Text : CalendarText;
         var meta = $"{Agenda.Time(item, day)} · {item.Source}";
         var detail = Button(item.Title, () => OpenItem(item, day, this), "#00FFFFFF", color,
-            ItemDetails(item, day), Math.Max(1, height - 2), new Thickness(0), 12);
+            ItemDetails(item, day), bodyHeight, new Thickness(0), bodyHeight < 16 ? 10 : 12);
         detail.HorizontalContentAlignment = HorizontalAlignment.Left;
-        if (height >= 32)
+        if (bodyHeight >= 29)
             detail.Content = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
         Put(grid, detail, 1);
-        var card = Box(grid, item.IsTask ? Priority(item.Priority).Fill : CalendarCard, 4, new(4, 0, 4, 0),
+        var content = new DockPanel();
+        var card = Box(content, item.IsTask ? Priority(item.Priority).Fill : CalendarCard, 4, new(4, 0, 4, 0),
             item.IsTask ? Priority(item.Priority).Text : EventColor(item));
         card.BorderThickness = new(3, 0, 0, 0);
         card.Height = height;
         card.ClipToBounds = true;
+        if (canResize)
+        {
+            var grip = ResizeGrip(item, gripHeight, color);
+            DockPanel.SetDock(grip, Dock.Bottom);
+            content.Children.Add(grip);
+            EnableTaskResize(grip, card, field, item, day, preview);
+        }
+        content.Children.Add(grid);
         EnableDrag(detail, card, item, day);
         return card;
+    }
+
+    private static Thumb ResizeGrip(Entry item, double height, string color)
+    {
+        var root = new FrameworkElementFactory(typeof(Border));
+        root.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        var handle = new FrameworkElementFactory(typeof(Border));
+        handle.SetValue(Border.BackgroundProperty, Brush(color));
+        handle.SetValue(Border.CornerRadiusProperty, new CornerRadius(1));
+        handle.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        handle.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        handle.SetValue(FrameworkElement.WidthProperty, 19.0);
+        handle.SetValue(FrameworkElement.HeightProperty, Math.Min(2, height));
+        handle.SetValue(OpacityProperty, 0.65);
+        root.AppendChild(handle);
+        var grip = new Thumb
+        {
+            Cursor = Cursors.SizeNS, Focusable = true, Height = height,
+            ToolTip = "Tažením změňte délku úkolu",
+            Template = new ControlTemplate(typeof(Thumb)) { VisualTree = root }
+        };
+        AutomationProperties.SetName(grip, $"Změnit délku úkolu {item.Title}");
+        AutomationProperties.SetHelpText(grip, "Použijte šipky nahoru a dolů nebo přetáhněte okraj.");
+        return grip;
+    }
+
+    private void EnableTaskResize(Thumb grip, Border card, Canvas field, Entry item, DateTime day,
+        (DrawTimelinePreview Draw, Action Hide) preview)
+    {
+        var origin = 0.0;
+        var opacity = 1.0;
+        var draft = item;
+        grip.DragStarted += (_, _) =>
+        {
+            origin = Mouse.GetPosition(field).Y;
+            opacity = card.Opacity;
+            draft = item;
+            activeResizeGrip = grip;
+            lastDragScroll = default;
+            dragging = true;
+            card.Opacity = opacity * 0.42;
+            Draw();
+        };
+        grip.DragDelta += (_, _) =>
+        {
+            var minutes = (Mouse.GetPosition(field).Y - origin) / HourHeight * 60;
+            draft = Agenda.ResizeTask(item, day, minutes);
+            Draw();
+            if (timeScroll is { } viewer) ScrollDuringDrag(viewer, Mouse.GetPosition(viewer).Y);
+        };
+        grip.DragCompleted += (_, e) =>
+        {
+            preview.Hide();
+            card.Opacity = opacity;
+            activeResizeGrip = null;
+            FinishDrag();
+            if (!e.Canceled && draft != item)
+            {
+                var resized = draft;
+                Dispatcher.BeginInvoke(() => _ = state.ResizeTaskAsync(item, resized));
+            }
+        };
+        grip.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Up or Key.Down)) return;
+            e.Handled = true;
+            var updated = Agenda.ResizeTask(item, day, e.Key == Key.Up ? -Agenda.ResizeStepMinutes : Agenda.ResizeStepMinutes);
+            _ = state.ResizeTaskAsync(item, updated);
+        };
+
+        void Draw()
+        {
+            var end = Agenda.TimelineEnd(draft);
+            preview.Draw(draft with { End = end }, end, card);
+        }
     }
 
     private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, Window? owner = null)
