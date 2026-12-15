@@ -40,6 +40,7 @@ internal sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
+        ThemeTitleBar(this);
         UseLayoutRounding = true;
         Content = frame;
         frame.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -76,16 +77,22 @@ internal sealed class MainWindow : Window
         if (clockLine is not null) System.Windows.Controls.Canvas.SetTop(clockLine, DateTime.Now.TimeOfDay.TotalHours * HourHeight);
     }
 
-    public void OpenSettings()
+    public void OpenSettings(SettingsPage page)
     {
-        if (settings is not null) { settings.Activate(); return; }
-        settings = new SettingsWindow(state) { Owner = this };
-        settings.Closed += (_, _) =>
+        if (settings is not null)
+        {
+            settings.ShowPage(page);
+            settings.Activate();
+            return;
+        }
+        var dialog = new SettingsWindow(state, page) { Owner = this };
+        settings = dialog;
+        dialog.Closed += (_, _) =>
         {
             settings = null;
-            RefreshRequested?.Invoke();
+            if (dialog.AccountsChanged) RefreshRequested?.Invoke();
         };
-        settings.ShowDialog();
+        dialog.ShowDialog();
     }
 
     private void Navigate(DateTime date, AgendaView? mode = null)
@@ -165,17 +172,29 @@ internal sealed class MainWindow : Window
         var top = Stack();
         DockPanel.SetDock(top, Dock.Top);
         panel.Children.Add(top);
-        var logo = Box(Text("✓", 19, Surface, true), Accent, 9, new(9, 1, 9, 2));
+        var logo = Box(Text("✓", 19, OnAccent, true), AccentFill, 9, new(9, 1, 9, 2));
         var brand = Text("ToDoCal", 22, Ink, true);
         brand.Margin = new(9, 0, 0, 0);
-        top.Children.Add(Row(logo, brand));
+        var gear = Button("Nastavení", () => OpenSettings(SettingsPage.Appearance), SidebarFill, Muted,
+            "Nastavení", 31, new Thickness(0), stroke: Line);
+        gear.Width = 31;
+        var glyph = Text("\uE713", 15, Ink);
+        glyph.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        gear.Content = glyph;
+        gear.Margin = new(7, 0, 0, 0);
+        var branding = Columns(GridLength.Auto, Fill, GridLength.Auto);
+        logo.VerticalAlignment = VerticalAlignment.Center;
+        Put(branding, logo, 0);
+        Put(branding, brand, 1);
+        Put(branding, gear, 2);
+        top.Children.Add(branding);
 
         var monthly = Columns(Fill, GridLength.Auto, GridLength.Auto);
         monthly.Margin = new(0, 34, 0, 8);
         Put(monthly, Text(Agenda.Capital(Agenda.Date(focusDate, "MMMM yyyy")), 13, Ink, true), 0);
-        Put(monthly, Button("‹", () => Navigate(focusDate.AddMonths(-1)), "#F0EFF6", hint: "Předchozí měsíc",
+        Put(monthly, Button("‹", () => Navigate(focusDate.AddMonths(-1)), SidebarFill, hint: "Předchozí měsíc",
             height: 24, padding: new(6, 0, 6, 0), size: 16), 1);
-        Put(monthly, Button("›", () => Navigate(focusDate.AddMonths(1)), "#F0EFF6", hint: "Další měsíc",
+        Put(monthly, Button("›", () => Navigate(focusDate.AddMonths(1)), SidebarFill, hint: "Další měsíc",
             height: 24, padding: new(6, 0, 6, 0), size: 16), 2);
         top.Children.Add(monthly);
 
@@ -191,8 +210,8 @@ internal sealed class MainWindow : Window
         {
             var picked = day == focusDate;
             var active = day == DateTime.Today;
-            var bg = picked ? Accent : active ? Soft : "#F0EFF6";
-            var fg = picked ? Surface : day.Month == focusDate.Month ? Ink : Muted;
+            var bg = picked ? AccentFill : active ? Soft : SidebarFill;
+            var fg = picked ? OnAccent : day.Month == focusDate.Month ? Ink : Muted;
             mini.Children.Add(Button(day.Day.ToString(), () => Navigate(day), bg, fg,
                 Agenda.Date(day, "dddd d. MMMM yyyy"), 25, new(0), 11));
         }
@@ -219,11 +238,11 @@ internal sealed class MainWindow : Window
         overview.HorizontalContentAlignment = HorizontalAlignment.Left;
         overview.Margin = new(0, 0, 0, 5);
         bottom.Children.Add(overview);
-        var accounts = Button("Připojení účtů", OpenSettings, Surface, stroke: Line);
+        var accounts = Button("Připojení účtů", () => OpenSettings(SettingsPage.Accounts), Surface, stroke: Line);
         accounts.HorizontalContentAlignment = HorizontalAlignment.Left;
         bottom.Children.Add(accounts);
         panel.Children.Add(new Border());
-        return Box(panel, "#F0EFF6", padding: new(17, 24, 17, 18));
+        return Box(panel, SidebarFill, padding: new(17, 24, 17, 18));
     }
 
     private static UIElement Source(string label, string color)
@@ -277,7 +296,7 @@ internal sealed class MainWindow : Window
             (AgendaView.Month, "Měsíc")
         })
             switcher.Children.Add(Button(label, () => Navigate(focusDate, mode),
-                mode == view ? Accent : Surface, mode == view ? Surface : Muted, height: 29));
+                mode == view ? AccentFill : Surface, mode == view ? OnAccent : Muted, height: 29));
         var segment = Box(switcher, Surface, 8, new(3), Line);
         segment.VerticalAlignment = VerticalAlignment.Bottom;
         Put(panel, segment, 1, 1);
@@ -309,6 +328,7 @@ internal sealed class MainWindow : Window
             Owner = this, Title = "Úkoly bez termínu", Width = 470, Height = 485, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush(Surface)
         };
+        ThemeTitleBar(dialog);
         var panel = Stack();
         panel.Margin = new(18);
         void Load()
@@ -351,7 +371,7 @@ internal sealed class MainWindow : Window
         {
             var day = weekday[index];
             var selected = day == DateTime.Today;
-            var background = selected ? "#F6F3FF" : Surface;
+            var background = selected ? TodayFill : Surface;
             Put(header, Button(Agenda.Capital(Agenda.Date(day, "ddd d. M.")), () => Navigate(day, AgendaView.Day),
                 background, selected ? Accent : Ink, Agenda.Date(day, "dddd d. MMMM"), height: 45), index + 1);
             if (!hasAllDay) continue;
@@ -401,8 +421,8 @@ internal sealed class MainWindow : Window
         var field = new System.Windows.Controls.Canvas
         {
             Height = 24 * HourHeight, ClipToBounds = true,
-            Background = Brush(day == DateTime.Today ? "#FDFBFF" :
-                day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "#FAFAFD" : Surface)
+            Background = Brush(day == DateTime.Today ? TodayTimeline :
+                day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? WeekendFill : Surface)
         };
         void Place(FrameworkElement element, double start, double inset, double leftFraction = 0, double widthFraction = 1)
         {
@@ -469,7 +489,7 @@ internal sealed class MainWindow : Window
             check.Margin = new(0, 0, 4, 0);
             Put(grid, check, 0);
         }
-        var color = item.IsTask ? Priority(item.Priority).Text : "#36258A";
+        var color = item.IsTask ? Priority(item.Priority).Text : CalendarText;
         var meta = $"{Agenda.Time(item, day)} · {item.Source}";
         var detail = Button(item.Title, () => Details(this, item, day, state), "#00FFFFFF", color,
             ItemDetails(item, day), Math.Max(1, height - 2), new Thickness(0), 12);
@@ -477,7 +497,7 @@ internal sealed class MainWindow : Window
         if (height >= 32)
             detail.Content = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
         Put(grid, detail, 1);
-        var card = Box(grid, item.IsTask ? Priority(item.Priority).Fill : "#EEE9FC", 4, new(4, 0, 4, 0),
+        var card = Box(grid, item.IsTask ? Priority(item.Priority).Fill : CalendarCard, 4, new(4, 0, 4, 0),
             item.IsTask ? Priority(item.Priority).Text : EventColor(item));
         card.BorderThickness = new(3, 0, 0, 0);
         card.Height = height;
@@ -487,7 +507,7 @@ internal sealed class MainWindow : Window
 
     private FrameworkElement ItemRow(Entry item, DateTime day, bool compact)
     {
-        var bg = item.IsTask ? "#FAF9FC" : "#F4F0FC";
+        var bg = item.IsTask ? TaskList : CalendarList;
         var row = Columns(GridLength.Auto, Fill);
         if (item.IsTask)
         {
@@ -533,10 +553,10 @@ internal sealed class MainWindow : Window
         {
             var selected = day == DateTime.Today;
             var inMonth = day.Month == focusDate.Month;
-            var bg = selected ? "#F6F2FF" : inMonth ? Surface : "#F8F8FB";
+            var bg = selected ? TodayFill : inMonth ? Surface : OutsideMonth;
             var cell = new DockPanel();
             var header = Button(day.Day.ToString(), () => Navigate(day, AgendaView.Day),
-                selected ? Accent : bg, selected ? Surface : inMonth ? Ink : Muted,
+                selected ? AccentFill : bg, selected ? OnAccent : inMonth ? Ink : Muted,
                 Agenda.Date(day, "dddd d. MMMM yyyy"), 23, new(7, 0, 7, 0), 11);
             header.HorizontalAlignment = HorizontalAlignment.Left;
             header.Margin = new(3, 2, 0, 0);

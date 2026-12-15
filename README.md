@@ -16,6 +16,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 
 - Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
+- Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim. Volba platí ihned a uloží se pro příští spuštění.
 - Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
 - Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
 - Úkoly s datem bez času se zobrazují nad časovou osou. Úkoly zcela bez termínu jsou v nabídce **Bez termínu** pod hlavním přehledem.

@@ -1,31 +1,104 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace ToDoCal;
 
 internal static class Ui
 {
-    public const string Ink = "#242339", Muted = "#626178", Accent = "#5B49C9",
-        Soft = "#ECE9FF", Surface = "#FFFFFF", Backdrop = "#F5F5FA", Line = "#E8E7F0",
+    public const string Ink = nameof(Ink), Muted = nameof(Muted), Accent = nameof(Accent),
+        AccentFill = nameof(AccentFill), OnAccent = "#FFFFFF", Soft = nameof(Soft),
+        Surface = nameof(Surface), Backdrop = nameof(Backdrop), SidebarFill = nameof(SidebarFill),
+        Line = nameof(Line), Danger = nameof(Danger), TodayFill = nameof(TodayFill),
+        TodayTimeline = nameof(TodayTimeline), WeekendFill = nameof(WeekendFill),
+        OutsideMonth = nameof(OutsideMonth), CalendarCard = nameof(CalendarCard),
+        CalendarText = nameof(CalendarText), CalendarList = nameof(CalendarList), TaskList = nameof(TaskList),
         Dark = "#232334", DarkPanel = "#2D2C40", DarkLine = "#414056",
-        LightText = "#F6F4FF", LightSecondary = "#C4C1D5", Danger = "#A32849";
+        LightText = "#F6F4FF", LightSecondary = "#C4C1D5";
+
+    private static readonly Dictionary<string, (string Light, string Dark)> Palette = new()
+    {
+        [Ink] = ("#242339", "#F2F1FA"),
+        [Muted] = ("#626178", "#B6B4CA"),
+        [Accent] = ("#5B49C9", "#BEAEFF"),
+        [AccentFill] = ("#5B49C9", "#6950CB"),
+        [Soft] = ("#ECE9FF", "#352A58"),
+        [Surface] = ("#FFFFFF", "#232332"),
+        [Backdrop] = ("#F5F5FA", "#191925"),
+        [SidebarFill] = ("#F0EFF6", "#20202D"),
+        [Line] = ("#E8E7F0", "#38384D"),
+        [Danger] = ("#A32849", "#FFABC0"),
+        [TodayFill] = ("#F6F2FF", "#312749"),
+        [TodayTimeline] = ("#FDFBFF", "#27233A"),
+        [WeekendFill] = ("#FAFAFD", "#1F1F2D"),
+        [OutsideMonth] = ("#F8F8FB", "#1C1C29"),
+        [CalendarCard] = ("#EEE9FC", "#383053"),
+        [CalendarText] = ("#36258A", "#E1D8FF"),
+        [CalendarList] = ("#F4F0FC", "#312942"),
+        [TaskList] = ("#FAF9FC", "#292837"),
+        ["Priority1Text"] = ("#B62D4E", "#FFACC0"),
+        ["Priority1Fill"] = ("#FADEE7", "#532B40"),
+        ["Priority2Text"] = ("#9C5419", "#F8C48E"),
+        ["Priority2Fill"] = ("#FBE6D0", "#4D372B"),
+        ["Priority3Text"] = ("#2C59AB", "#B7CFFF"),
+        ["Priority3Fill"] = ("#E0EAFF", "#2B3C5C"),
+        ["Priority4Text"] = ("#605F79", "#D4D2E5"),
+        ["Priority4Fill"] = ("#E9E8F0", "#424053")
+    };
 
     private static readonly Dictionary<string, SolidColorBrush> Brushes = new(StringComparer.OrdinalIgnoreCase);
+    private static bool darkMode;
+    private static event Action? ThemeChanged;
+
+    public static void ApplyTheme(bool dark)
+    {
+        if (darkMode == dark) return;
+        darkMode = dark;
+        foreach (var (role, colors) in Palette)
+            if (Brushes.TryGetValue(role, out var existing))
+                existing.Color = ParseColor(dark ? colors.Dark : colors.Light);
+        ThemeChanged?.Invoke();
+    }
+
+    private static Color ParseColor(string value) => (Color)ColorConverter.ConvertFromString(value);
+
     public static SolidColorBrush Brush(string value)
     {
         if (Brushes.TryGetValue(value, out var cached)) return cached;
-        var color = ColorConverter.ConvertFromString(value);
-        var brush = new SolidColorBrush((Color)color);
-        brush.Freeze();
+        var themed = Palette.TryGetValue(value, out var colors);
+        var brush = new SolidColorBrush(ParseColor(themed ? darkMode ? colors.Dark : colors.Light : value));
+        if (!themed) brush.Freeze();
         Brushes[value] = brush;
         return brush;
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    public static void ThemeTitleBar(Window window)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        window.SourceInitialized += (_, _) => Apply();
+        ThemeChanged += Apply;
+        window.Closed += (_, _) => ThemeChanged -= Apply;
+
+        void Apply()
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero) return;
+            Set(20, darkMode ? 1 : 0); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            Set(35, darkMode ? ColorRef(Brush(Surface).Color) : -1); // DWMWA_CAPTION_COLOR
+            Set(36, darkMode ? ColorRef(Brush(Ink).Color) : -1); // DWMWA_TEXT_COLOR
+            void Set(int attribute, int value) => DwmSetWindowAttribute(handle, attribute, ref value, sizeof(int));
+        }
+
+        static int ColorRef(Color color) => color.R | color.G << 8 | color.B << 16;
     }
 
     public static TextBlock Text(string text, double size = 14, string color = Ink, bool strong = false) => new()
@@ -136,10 +209,10 @@ internal static class Ui
 
     public static (string Text, string Fill, string DarkFill) Priority(int priority) => priority switch
     {
-        4 => ("#B62D4E", "#FADEE7", "#722C46"),
-        3 => ("#9C5419", "#FBE6D0", "#6F452C"),
-        2 => ("#2C59AB", "#E0EAFF", "#334D7D"),
-        _ => ("#605F79", "#E9E8F0", "#4A475C")
+        4 => ("Priority1Text", "Priority1Fill", "#722C46"),
+        3 => ("Priority2Text", "Priority2Fill", "#6F452C"),
+        2 => ("Priority3Text", "Priority3Fill", "#334D7D"),
+        _ => ("Priority4Text", "Priority4Fill", "#4A475C")
     };
 
     public static string EventColor(Entry entry)
@@ -186,6 +259,7 @@ internal static class Ui
             SizeToContent = SizeToContent.Height, MaxHeight = 620, ResizeMode = ResizeMode.NoResize,
             FontFamily = new FontFamily("Segoe UI"), Background = Brush(Surface)
         };
+        ThemeTitleBar(details);
         var title = Wrap(item.Title, 23, Ink, true);
         var meta = Wrap($"{Agenda.Date(day, "d. MMMM yyyy")} · {Agenda.Time(item, day)} · {item.Source}", 13, Muted);
         meta.Margin = new(0, 8, 0, 12);
@@ -207,7 +281,7 @@ internal static class Ui
             buttons.Children.Add(open);
         }
         if (item.IsTask)
-            buttons.Children.Add(Button("Dokončit", () => { _ = state.CompleteAsync(item); details.Close(); }, Accent, Surface));
+            buttons.Children.Add(Button("Dokončit", () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
         buttons.Children.Add(Button("Zavřít", details.Close, Backdrop));
         panel.Children.Add(buttons);
         details.Content = Box(panel, padding: new(24));

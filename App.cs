@@ -39,7 +39,7 @@ internal sealed class App : Application
         menu.Items.Add("Připojení účtů", null, (_, _) =>
         {
             ShowMain();
-            main.OpenSettings();
+            main.OpenSettings(SettingsPage.Accounts);
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Ukončit ToDoCal", null, (_, _) => Shutdown());
@@ -108,6 +108,7 @@ internal sealed class App : Application
 
 internal sealed class AppState
 {
+    private readonly string settingsPath;
     private CancellationTokenSource? taskRequest;
     private List<Entry> tasks = [];
     private readonly HashSet<string> demoCompleted = [];
@@ -125,11 +126,15 @@ internal sealed class AppState
     public bool HasTodoist => todoist is not null;
     public bool HasGoogle => google is not null;
     public bool Demo => demo;
+    public UserSettings Preferences { get; private set; }
     public IReadOnlyList<Entry> Tasks => demo ? [] : tasks;
     public GoogleCalendar? Calendar => demo ? null : google;
 
-    public AppState()
+    public AppState(string? settingsPath = null)
     {
+        this.settingsPath = settingsPath ?? UserSettings.DefaultPath;
+        Preferences = UserSettings.Load(this.settingsPath);
+        Ui.ApplyTheme(Preferences.DarkMode);
         try
         {
             if (AccountStore.Read<string>("Todoist") is { } token) todoist = new(token);
@@ -137,6 +142,15 @@ internal sealed class AppState
         }
         catch (Exception ex) { StorageError = Api.UserError(ex); }
         demo = !HasGoogle && !HasTodoist;
+    }
+
+    public void SetDarkMode(bool darkMode)
+    {
+        if (Preferences.DarkMode == darkMode) return;
+        var updated = Preferences with { DarkMode = darkMode };
+        updated.Save(settingsPath);
+        Preferences = updated;
+        Ui.ApplyTheme(darkMode);
     }
 
     public void SetGoogle(GoogleAccount? account)

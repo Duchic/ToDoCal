@@ -1,13 +1,18 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 using static ToDoCal.Ui;
 
 namespace ToDoCal;
+
+internal enum SettingsPage { Appearance, Accounts }
 
 internal sealed class SettingsWindow : Window
 {
@@ -17,11 +22,14 @@ internal sealed class SettingsWindow : Window
     private CancellationTokenSource? active;
     private string? notice;
     private bool error;
+    private SettingsPage page;
+    public bool AccountsChanged { get; private set; }
 
-    public SettingsWindow(AppState state)
+    public SettingsWindow(AppState state, SettingsPage page)
     {
         this.state = state;
-        Title = "Připojení účtů · ToDoCal";
+        this.page = page;
+        Title = "Nastavení · ToDoCal";
         Width = 565;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -29,16 +37,103 @@ internal sealed class SettingsWindow : Window
         ShowInTaskbar = false;
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
+        ThemeTitleBar(this);
         root.Margin = new(20);
         Content = root;
         Closed += (_, _) => lifetime.Cancel();
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        Render();
+    }
+
+    public void ShowPage(SettingsPage next)
+    {
+        if (active is not null || page == next) return;
+        page = next;
         Render();
     }
 
     private void Render()
     {
         root.Children.Clear();
-        root.Children.Add(Text("Připojení účtů", 24, Ink, true));
+        root.Children.Add(Text("Nastavení", 24, Ink, true));
+        var tabs = Row(Tab("Vzhled", SettingsPage.Appearance), Tab("Připojení účtů", SettingsPage.Accounts));
+        tabs.Margin = new(0, 9, 0, 0);
+        root.Children.Add(tabs);
+
+        if (page == SettingsPage.Appearance) AddAppearance();
+        else AddAccounts();
+
+        var bottom = Row();
+        bottom.Margin = new(0, 12, 0, 0);
+        if (page == SettingsPage.Accounts && (state.HasTodoist || state.HasGoogle) && active is null)
+            bottom.Children.Add(Button(state.Demo ? "Zobrazit vlastní data" : "Zapnout ukázková data", () =>
+            {
+                state.SetDemo(!state.Demo);
+                AccountsChanged = true;
+                Close();
+            }, Backdrop));
+        if (active is not null) bottom.Children.Add(Button("Zrušit připojování", () => active?.Cancel(), Backdrop));
+        bottom.Children.Add(Button("Hotovo", Close, Surface, stroke: Line));
+        root.Children.Add(bottom);
+        if (page == SettingsPage.Accounts && notice is not null)
+        {
+            var message = Wrap(notice, 13, error ? Danger : Muted);
+            message.Margin = new(0, 8, 0, 0);
+            root.Children.Add(message);
+        }
+    }
+
+    private Button Tab(string label, SettingsPage target)
+    {
+        var selected = target == page;
+        var tab = Button(label, () => ShowPage(target), selected ? Soft : Backdrop, selected ? Accent : Muted);
+        AutomationProperties.SetItemStatus(tab, selected ? "Vybráno" : "");
+        tab.IsEnabled = active is null || selected;
+        return tab;
+    }
+
+    private void AddAppearance()
+    {
+        var warning = Wrap("", 13, Danger);
+        warning.Visibility = Visibility.Collapsed;
+        var light = Option("Světlý", !state.Preferences.DarkMode);
+        var dark = Option("Tmavý", state.Preferences.DarkMode);
+        var restoring = false;
+        light.Checked += (_, _) => Select(false);
+        dark.Checked += (_, _) => Select(true);
+        var options = Row(light, dark);
+        options.Margin = new(0, 9, 0, 0);
+        AddCard(Stack(Text("Barevný režim", 16, Ink, true), options, warning));
+
+        void Select(bool darkMode)
+        {
+            if (restoring) return;
+            try
+            {
+                state.SetDarkMode(darkMode);
+                warning.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                restoring = true;
+                light.IsChecked = !state.Preferences.DarkMode;
+                dark.IsChecked = state.Preferences.DarkMode;
+                restoring = false;
+                warning.Text = "Nastavení vzhledu se nepodařilo uložit.";
+                warning.Margin = new(0, 8, 0, 0);
+                warning.Visibility = Visibility.Visible;
+            }
+        }
+
+        static RadioButton Option(string label, bool selected) => new()
+        {
+            Content = Text(label, 14), GroupName = "Appearance", IsChecked = selected,
+            Foreground = Brush(Ink), Padding = new(5, 0, 0, 0), Margin = new(0, 0, 18, 0)
+        };
+    }
+
+    private void AddAccounts()
+    {
 
         var directGoogle = GoogleCalendar.HasBundledClient;
         var googleDescription = state.HasGoogle ? "Účet je uložený. Kalendáře se načítají jen pro čtení."
@@ -46,8 +141,8 @@ internal sealed class SettingsWindow : Window
             : "Tato verze potřebuje soubor JSON klienta OAuth. Po jeho výběru se přihlásíte v prohlížeči.";
         var google = Stack(Text("Google Kalendář", 16, Ink, true), Wrap(googleDescription, 13, Muted));
         var googleButtons = directGoogle
-            ? Row(Button("Přihlásit přes Google", () => ConnectGoogle(null), Accent, Surface))
-            : Row(Button("Vybrat soubor JSON", PickGoogleClient, Accent, Surface),
+            ? Row(Button("Přihlásit přes Google", () => ConnectGoogle(null), AccentFill, OnAccent))
+            : Row(Button("Vybrat soubor JSON", PickGoogleClient, AccentFill, OnAccent),
                 Button("Google Cloud", () => OpenLink(this, "https://console.cloud.google.com/auth/clients"), Backdrop));
         if (state.HasGoogle)
             googleButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
@@ -62,11 +157,15 @@ internal sealed class SettingsWindow : Window
         var todoist = Stack(Text("Todoist", 16, Ink, true),
             Wrap(state.HasTodoist ? "Účet je uložený. Odškrtnutí se zapisuje do Todoistu."
                 : "Zadejte svůj API token z nastavení Todoistu.", 13, Muted));
-        var token = new PasswordBox { Margin = new(0, 8, 0, 0), Padding = new(6), FontSize = 14 };
-        System.Windows.Automation.AutomationProperties.SetName(token, "API token Todoistu");
+        var token = new PasswordBox
+        {
+            Margin = new(0, 8, 0, 0), Padding = new(6), FontSize = 14, Background = Brush(Backdrop),
+            Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
+        };
+        AutomationProperties.SetName(token, "API token Todoistu");
         todoist.Children.Add(token);
         var todoistButtons = Row(
-            Button(state.HasTodoist ? "Uložit nový token" : "Připojit Todoist", () => ConnectTodoist(token), Accent, Surface),
+            Button(state.HasTodoist ? "Uložit nový token" : "Připojit Todoist", () => ConnectTodoist(token), AccentFill, OnAccent),
             Button("Otevřít nastavení", () => OpenLink(this, "https://app.todoist.com/app/settings/integrations/developer"), Backdrop));
         if (state.HasTodoist)
             todoistButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
@@ -78,24 +177,6 @@ internal sealed class SettingsWindow : Window
         todoist.Children.Add(todoistButtons);
         AddCard(todoist);
         token.IsEnabled = googleButtons.IsEnabled = todoistButtons.IsEnabled = active is null;
-
-        var bottom = Row();
-        bottom.Margin = new(0, 12, 0, 0);
-        if ((state.HasTodoist || state.HasGoogle) && active is null)
-            bottom.Children.Add(Button(state.Demo ? "Zobrazit vlastní data" : "Zapnout ukázková data", () =>
-            {
-                state.SetDemo(!state.Demo);
-                Close();
-            }, Backdrop));
-        if (active is not null) bottom.Children.Add(Button("Zrušit připojování", () => active?.Cancel(), Backdrop));
-        bottom.Children.Add(Button("Hotovo", Close, Surface, stroke: Line));
-        root.Children.Add(bottom);
-        if (notice is not null)
-        {
-            var message = Wrap(notice, 13, error ? Danger : Muted);
-            message.Margin = new(0, 8, 0, 0);
-            root.Children.Add(message);
-        }
     }
 
     private void AddCard(StackPanel content)
@@ -157,6 +238,7 @@ internal sealed class SettingsWindow : Window
         try
         {
             await work(request.Token);
+            AccountsChanged = true;
             notice = success;
         }
         catch (Exception ex)
