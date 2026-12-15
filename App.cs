@@ -111,7 +111,10 @@ internal sealed class AppState
     private readonly string settingsPath;
     private CancellationTokenSource? taskRequest;
     private List<Entry> tasks = [];
+    private List<AgendaGroup> calendars = [];
+    private List<AgendaGroup> projects = [];
     private readonly HashSet<string> demoCompleted = [];
+    private readonly Dictionary<string, Entry> demoEdits = [];
     private readonly HashSet<string> pending = [];
     private Todoist? todoist;
     private GoogleCalendar? google;
@@ -119,6 +122,8 @@ internal sealed class AppState
 
     public event Action? Changed;
     public event Action? AccountsChanged;
+    public event Action? CalendarChanged;
+    public event Action<Entry>? EventSaved;
     public string? TodoistError { get; private set; }
     public string? StorageError { get; }
     public string? ActionError { get; private set; }
@@ -126,8 +131,13 @@ internal sealed class AppState
     public bool HasTodoist => todoist is not null;
     public bool HasGoogle => google is not null;
     public bool Demo => demo;
+    public GoogleAccount? GoogleAuthorization { get; private set; }
+    public bool CanWriteGoogle => demo || GoogleAuthorization?.CanWrite == true;
     public UserSettings Preferences { get; private set; }
-    public IReadOnlyList<Entry> Tasks => demo ? [] : tasks;
+    public IEnumerable<Entry> Tasks => (demo ? demoEdits.Values.Where(x => x.IsTask && !demoCompleted.Contains(x.Id)) : tasks)
+        .Where(IsVisible);
+    public IReadOnlyList<AgendaGroup> Calendars => demo ? Agenda.DemoCalendars : calendars;
+    public IReadOnlyList<AgendaGroup> Projects => demo ? Agenda.DemoProjects : projects;
     public GoogleCalendar? Calendar => demo ? null : google;
 
     public AppState(string? settingsPath = null)
@@ -138,7 +148,8 @@ internal sealed class AppState
         try
         {
             if (AccountStore.Read<string>("Todoist") is { } token) todoist = new(token);
-            if (AccountStore.Read<GoogleAccount>("Google") is { } account) google = new(account);
+            GoogleAuthorization = AccountStore.Read<GoogleAccount>("Google");
+            if (GoogleAuthorization is { } account) google = new(account);
         }
         catch (Exception ex) { StorageError = Api.UserError(ex); }
         demo = !HasGoogle && !HasTodoist;
@@ -156,15 +167,18 @@ internal sealed class AppState
     public void SetGoogle(GoogleAccount? account)
     {
         AccountStore.Save("Google", account);
+        GoogleAuthorization = account;
         google = account is null ? null : new(account);
+        calendars = [];
         SetDemo(!HasGoogle && !HasTodoist);
     }
 
-    public void SetTodoist(string? token, List<Entry>? initial = null)
+    public void SetTodoist(string? token, TodoistSnapshot? initial = null)
     {
         AccountStore.Save("Todoist", token);
         todoist = token is null ? null : new(token);
-        tasks = initial ?? [];
+        tasks = initial?.Tasks ?? [];
+        projects = initial?.Projects ?? [];
         TodoistError = null;
         SetDemo(!HasGoogle && !HasTodoist);
     }
@@ -179,10 +193,114 @@ internal sealed class AppState
         Changed?.Invoke();
     }
 
-    public IEnumerable<Entry> GetEntries(DayRange range, IEnumerable<Entry> events) =>
-        demo ? Agenda.Demo(range, DateTime.Today).Where(x => !demoCompleted.Contains(x.Id))
-            : events.Concat(tasks.Where(x => x.Start is { } start && start < range.End &&
-                (start >= range.Start || x.End is { } end && end > range.Start)));
+    public bool IsVisible(AgendaGroup group, bool task) =>
+        Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(group.Id, task), group.Visible) ?? group.Visible;
+
+    private bool IsVisible(Entry item)
+    {
+        var groups = item.IsTask ? Projects : Calendars;
+        if (item.GroupId is not { } id) return true;
+        var group = groups.FirstOrDefault(x => x.Id == id);
+        return group is not null ? IsVisible(group, item.IsTask)
+            : Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(id, item.IsTask), true) ?? true;
+    }
+
+    private string GroupKey(string id, bool task) => $"{(demo ? "demo" : "live")}/{(task ? "todoist" : "google")}/{id}";
+
+    public void SetGroupVisibility(AgendaGroup group, bool task, bool visible)
+    {
+        try
+        {
+            Dictionary<string, bool> filters = Preferences.VisibleGroups is { } existing ? new(existing) : [];
+            filters[GroupKey(group.Id, task)] = visible;
+            var updated = Preferences with { VisibleGroups = filters };
+            updated.Save(settingsPath);
+            Preferences = updated;
+            ActionError = null;
+            if (!task) CalendarChanged?.Invoke();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ActionError = "Výběr kalendářů a projektů se nepodařilo uložit.";
+        }
+        Changed?.Invoke();
+    }
+
+    public void SetCalendars(GoogleCalendar source, List<AgendaGroup> groups)
+    {
+        if (source != Calendar) return;
+        calendars = groups;
+    }
+
+    public IEnumerable<Entry> GetEntries(DayRange range, IEnumerable<Entry> events)
+    {
+        var items = demo
+            ? Agenda.Demo(range, DateTime.Today).Where(x => !demoEdits.ContainsKey(x.Id))
+                .Concat(demoEdits.Values.Where(x => InRange(x, range))).Where(x => !demoCompleted.Contains(x.Id))
+            : events.Concat(tasks.Where(x => InRange(x, range)));
+        return items.Where(IsVisible);
+    }
+
+    public static bool InRange(Entry entry, DayRange range) => entry.Start is { } start && start < range.End &&
+        (start >= range.Start || entry.End is { } end && end > range.Start);
+
+    public bool CanEdit(Entry item) => item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
+
+    public async Task<string?> SaveAsync(Entry draft, Entry? original)
+    {
+        if (!pending.Add(draft.Id)) return "Položka se právě ukládá.";
+        ActionError = null;
+        Changed?.Invoke();
+        try
+        {
+            if (draft.GroupId is not { Length: > 0 } || string.IsNullOrWhiteSpace(draft.Title))
+                throw new InvalidOperationException("Vyberte kalendář nebo projekt a zadejte název.");
+            if (!draft.AllDay && (draft.Start is { } start && TimeZoneInfo.Local.IsInvalidTime(start) ||
+                draft.End is { } end && TimeZoneInfo.Local.IsInvalidTime(end)))
+                throw new InvalidOperationException("Zadaný čas neexistuje kvůli přechodu na letní čas.");
+            if (original is not null && !CanEdit(original))
+                throw new InvalidOperationException("Tuto položku nelze upravit.");
+
+            if (demo) demoEdits[draft.Id] = draft;
+            else if (draft.IsTask && todoist is { } currentTodoist)
+            {
+                var id = await currentTodoist.SaveAsync(draft, original, CancellationToken.None);
+                if (currentTodoist != todoist) return null;
+                taskRequest?.Cancel();
+                tasks.RemoveAll(x => x.Id == id);
+                tasks.Add(draft with { Id = id, RemoteId = id, Version = null,
+                    Url = "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id) });
+                await ReloadTasksAsync();
+            }
+            else if (!draft.IsTask && Calendar is { } currentGoogle)
+            {
+                var version = await currentGoogle.SaveAsync(draft, original, CancellationToken.None);
+                if (currentGoogle == Calendar)
+                {
+                    var change = original is null ? draft with { Id = $"{draft.GroupId}/{draft.Id}", RemoteId = draft.Id } : draft;
+                    EventSaved?.Invoke(change with { Version = version });
+                    CalendarChanged?.Invoke();
+                }
+            }
+            else throw new InvalidOperationException("Připojte příslušný účet v nastavení.");
+            return null;
+        }
+        catch (Exception ex) { return Api.UserError(ex); }
+        finally
+        {
+            pending.Remove(draft.Id);
+            Changed?.Invoke();
+        }
+    }
+
+    public async Task MoveAsync(Entry original, Entry draft)
+    {
+        if (draft == original) return;
+        var error = await SaveAsync(draft, original);
+        if (error is null) return;
+        ActionError = "Položku se nepodařilo přesunout. " + error;
+        Changed?.Invoke();
+    }
 
     public bool IsPending(Entry item) => pending.Contains(item.Id);
 
@@ -197,7 +315,8 @@ internal sealed class AppState
         {
             var data = await current.LoadAsync(request.Token);
             if (request.IsCancellationRequested) return;
-            tasks = data;
+            tasks = data.Tasks;
+            projects = data.Projects;
             TodoistError = null;
         }
         catch (Exception ex) when (!request.IsCancellationRequested)
@@ -269,6 +388,12 @@ internal sealed class CalendarFeed(AppState state, Action changed)
         request = null;
     }
 
+    public void ApplyChange(Entry entry)
+    {
+        Events.RemoveAll(x => x.Id == entry.Id);
+        if (previous is { } range && AppState.InRange(entry, range)) Events.Add(entry);
+    }
+
     public async Task LoadAsync(DayRange range)
     {
         Cancel();
@@ -290,7 +415,11 @@ internal sealed class CalendarFeed(AppState state, Action changed)
         changed();
         try
         {
-            var data = await current.LoadAsync(range, load.Token);
+            var calendars = await current.CalendarsAsync(load.Token);
+            if (load.IsCancellationRequested) return;
+            state.SetCalendars(current, calendars);
+            changed();
+            var data = await current.LoadAsync(range, calendars.Where(x => state.IsVisible(x, false)), load.Token);
             if (load.IsCancellationRequested) return;
             Events = data;
             Error = null;

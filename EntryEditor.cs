@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using static ToDoCal.Ui;
+
+namespace ToDoCal;
+
+internal sealed class EntryEditor : Window
+{
+    private readonly AppState state;
+    private readonly Entry? original;
+    private readonly bool task;
+    private readonly string id = Guid.NewGuid().ToString("N");
+    private readonly TextBox title;
+    private readonly TextBox notes;
+    private readonly TextBox location;
+    private readonly TextBox startTime;
+    private readonly TextBox endTime;
+    private readonly TextBox duration;
+    private readonly DatePicker startDay;
+    private readonly DatePicker endDay;
+    private readonly CheckBox allDay;
+    private readonly CheckBox noDate;
+    private readonly ComboBox group;
+    private readonly ComboBox priority;
+    private readonly TextBlock durationLabel = Text("", 12, Muted, true);
+    private readonly TextBlock error = Wrap("", 13, Danger);
+    private readonly StackPanel inputs;
+    private readonly Button save;
+    private readonly Button close;
+    private bool saving;
+
+    public EntryEditor(Window owner, AppState state, bool task, DateTime focusDate, Entry? original,
+        IReadOnlyList<AgendaGroup> groups)
+    {
+        this.state = state;
+        this.original = original;
+        this.task = task;
+        Owner = owner;
+        Title = original is null ? task ? "Nový úkol" : "Nová událost" : task ? "Upravit úkol" : "Upravit událost";
+        Width = 505;
+        MaxHeight = SystemParameters.WorkArea.Height - 28;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        FontFamily = new FontFamily("Segoe UI");
+        Language = XmlLanguage.GetLanguage("cs-CZ");
+        Background = Brush(Backdrop);
+        ThemeTitleBar(this);
+        var theme = state.Preferences.DarkMode ? "Dark" : "Light";
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")
+        });
+
+        var start = original?.Start ?? focusDate.Date.AddHours(9);
+        var end = original?.End ?? start.AddHours(1);
+        var hasAllDay = original?.AllDay ?? task;
+        title = Input(original?.Title ?? "");
+        notes = Input(original?.Notes ?? "");
+        notes.AcceptsReturn = true;
+        notes.TextWrapping = TextWrapping.Wrap;
+        notes.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        notes.Height = 88;
+        location = Input(original?.Location ?? "");
+        startDay = DateInput(start);
+        endDay = DateInput(hasAllDay && !task ? end.AddDays(-1) : end);
+        startTime = Input(Agenda.Date(start, "HH:mm"));
+        endTime = Input(Agenda.Date(end, "HH:mm"));
+        var originalDuration = original?.End - original?.Start;
+        duration = Input(originalDuration is { } span
+            ? (hasAllDay ? (int)span.TotalDays : (int)span.TotalMinutes).ToString(CultureInfo.InvariantCulture) : "");
+        allDay = Choice(task ? "Bez konkrétního času" : "Celý den", hasAllDay);
+        noDate = Choice("Bez termínu", task && original is { Start: null });
+        if (original?.Recurring == true) noDate.IsEnabled = false;
+        group = new ComboBox
+        {
+            ItemsSource = groups, FontSize = 14, MinHeight = 32, IsEnabled = original is null,
+            Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
+        };
+        group.ItemTemplate = ChoiceTemplate();
+        group.SelectedItem = groups.FirstOrDefault(x => x.Id == original?.GroupId)
+            ?? groups.FirstOrDefault(x => x.Primary && state.IsVisible(x, task))
+            ?? groups.FirstOrDefault(x => state.IsVisible(x, task)) ?? groups.FirstOrDefault();
+        priority = new ComboBox
+        {
+            ItemsSource = new[] { "P1 · Nejvyšší", "P2 · Vysoká", "P3 · Střední", "P4 · Běžná" },
+            SelectedIndex = 4 - (original?.Priority ?? 1), FontSize = 14, MinHeight = 32,
+            Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
+        };
+        priority.ItemTemplate = ChoiceTemplate();
+
+        inputs = Stack(Field("Název", title), Field(task ? "Projekt Todoistu" : "Kalendář Google", group));
+        if (original?.Recurring == true)
+        {
+            var hint = Wrap("Změna termínu platí pro tento výskyt.", 12, Muted);
+            hint.Margin = new(0, 7, 0, 0);
+            inputs.Children.Add(hint);
+        }
+        var toggles = task ? Row(noDate, allDay) : Row(allDay);
+        toggles.Margin = new(0, 12, 0, 0);
+        inputs.Children.Add(toggles);
+        var startFields = Pair(Field(task ? "Termín" : "Začátek", startDay), Field("Čas", startTime));
+        inputs.Children.Add(startFields);
+        var endFields = Pair(Field("Konec", endDay), Field("Čas konce", endTime));
+        if (task)
+        {
+            var durationField = Stack(durationLabel, duration);
+            durationField.Margin = new(0, 8, 0, 0);
+            durationLabel.Margin = new(0, 0, 0, 4);
+            inputs.Children.Add(Pair(Field("Priorita", priority), durationField));
+        }
+        else
+        {
+            inputs.Children.Add(endFields);
+            inputs.Children.Add(Field("Místo", location));
+        }
+        inputs.Children.Add(Field("Popis", notes));
+        error.Margin = new(0, 10, 0, 0);
+        error.Visibility = Visibility.Collapsed;
+        save = Button("Uložit", () => Save(), AccentFill, OnAccent);
+        save.IsDefault = true;
+        close = Button("Zrušit", Close, Surface, stroke: Line);
+        close.IsCancel = true;
+        close.Margin = new(7, 0, 0, 0);
+        var buttons = Row(save, close);
+        buttons.Margin = new(0, 12, 0, 0);
+        Content = Scroll(Box(Stack(Text(Title, 23, Ink, true), inputs, error, buttons), Backdrop, padding: new(19)));
+        Loaded += (_, _) => title.Focus();
+        Closing += (_, e) => { if (saving) e.Cancel = true; };
+
+        allDay.Checked += (_, _) => UpdateFields();
+        allDay.Unchecked += (_, _) => UpdateFields();
+        noDate.Checked += (_, _) => UpdateFields();
+        noDate.Unchecked += (_, _) => UpdateFields();
+        startDay.SelectedDateChanged += (_, e) =>
+        {
+            if (!task && startDay.SelectedDate is { } date && endDay.SelectedDate is { } last &&
+                e.RemovedItems.Count > 0 && e.RemovedItems[0] is DateTime before)
+                endDay.SelectedDate = last.AddDays((date - before).Days);
+        };
+        UpdateFields();
+
+        void UpdateFields()
+        {
+            var undated = noDate.IsChecked == true;
+            var wholeDay = allDay.IsChecked == true;
+            allDay.IsEnabled = !undated;
+            startFields.Visibility = undated ? Visibility.Collapsed : Visibility.Visible;
+            ((FrameworkElement)startFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
+            ((FrameworkElement)endFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
+            duration.IsEnabled = !undated;
+            var label = wholeDay ? "Délka ve dnech" : "Délka v minutách";
+            if (durationLabel.Text.Length > 0 && durationLabel.Text != label) duration.Clear();
+            durationLabel.Text = label;
+            AutomationProperties.SetName(duration, label);
+        }
+    }
+
+    private async void Save()
+    {
+        if (saving) return;
+        Entry draft;
+        try { draft = Read(); }
+        catch (InvalidOperationException ex) { ShowError(ex.Message); return; }
+        saving = true;
+        error.Visibility = Visibility.Collapsed;
+        inputs.IsEnabled = save.IsEnabled = close.IsEnabled = false;
+        var problem = await state.SaveAsync(draft, original);
+        saving = false;
+        if (problem is null) { DialogResult = true; return; }
+        inputs.IsEnabled = save.IsEnabled = close.IsEnabled = true;
+        ShowError(problem);
+    }
+
+    private Entry Read()
+    {
+        if (string.IsNullOrWhiteSpace(title.Text))
+            throw new InvalidOperationException("Zadejte název.");
+        if (group.SelectedItem is not AgendaGroup target)
+            throw new InvalidOperationException("Vyberte kalendář nebo projekt.");
+        var undated = noDate.IsChecked == true;
+        var wholeDay = !undated && allDay.IsChecked == true;
+        DateTime? start = null;
+        DateTime? end = null;
+        if (!undated)
+        {
+            start = Combine(startDay, startTime, wholeDay);
+            if (!task)
+            {
+                end = Combine(endDay, endTime, wholeDay);
+                if (wholeDay) end = end.Value.AddDays(1);
+                if (end <= start) throw new InvalidOperationException("Konec události musí být po začátku.");
+            }
+            else if (!string.IsNullOrWhiteSpace(duration.Text))
+            {
+                if (!int.TryParse(duration.Text, out var length) || length < 1 ||
+                    length > (wholeDay ? 365 : 525600))
+                    throw new InvalidOperationException("Zadejte délku jako kladné celé číslo do jednoho roku.");
+                end = wholeDay ? start.Value.AddDays(length) : start.Value.AddMinutes(length);
+            }
+        }
+        var draft = original ?? new Entry(id, "", target.Name, null, null);
+        return draft with
+        {
+            Title = title.Text.Trim(), Notes = notes.Text, Source = target.Name, GroupId = target.Id,
+            Location = task ? null : location.Text.Trim(), Start = start, End = end,
+            Priority = task ? 4 - priority.SelectedIndex : 0, AllDay = wholeDay,
+            Color = task ? null : target.Color ?? draft.Color
+        };
+    }
+
+    private static DateTime Combine(DatePicker day, TextBox time, bool wholeDay)
+    {
+        if (day.SelectedDate is not { Year: >= 1900 and <= 9998 } date)
+            throw new InvalidOperationException("Zadejte platné datum.");
+        if (wholeDay) return date.Date;
+        if (!TimeOnly.TryParseExact(time.Text.Trim(), ["H:mm", "HH:mm"], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var clock))
+            throw new InvalidOperationException("Zadejte čas ve formátu 09:30.");
+        return date.Date.Add(clock.ToTimeSpan());
+    }
+
+    private void ShowError(string message)
+    {
+        error.Text = message;
+        error.Visibility = Visibility.Visible;
+    }
+
+    private static TextBox Input(string value) => new()
+    {
+        Text = value, MinHeight = 31, Padding = new(6, 4, 6, 4), FontSize = 14,
+        Background = Brush(Surface), Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
+    };
+
+    private static DatePicker DateInput(DateTime date) => new()
+    {
+        SelectedDate = date, FirstDayOfWeek = DayOfWeek.Monday, MinHeight = 32, FontSize = 14,
+        Background = Brush(Surface), Foreground = Brush(Ink), BorderBrush = Brush(Line)
+    };
+
+    private static CheckBox Choice(string label, bool selected) => new()
+    {
+        Content = Text(label, 13), IsChecked = selected, Margin = new(0, 0, 16, 0),
+        Foreground = Brush(Ink), VerticalContentAlignment = VerticalAlignment.Center
+    };
+
+    private static FrameworkElement Field(string label, Control field)
+    {
+        var header = Text(label, 12, Muted, true);
+        header.Margin = new(0, 0, 0, 4);
+        AutomationProperties.SetName(field, label);
+        var panel = Stack(header, field);
+        panel.Margin = new(0, 8, 0, 0);
+        return panel;
+    }
+
+    private static Grid Pair(FrameworkElement left, FrameworkElement right)
+    {
+        var pair = Columns(Fill, new GridLength(10), Fill);
+        Put(pair, left, 0);
+        Put(pair, right, 2);
+        return pair;
+    }
+
+    private static DataTemplate ChoiceTemplate()
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+        text.SetValue(TextBlock.ForegroundProperty, Brush(Ink));
+        return new DataTemplate { VisualTree = text };
+    }
+}

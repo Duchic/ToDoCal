@@ -250,7 +250,7 @@ internal static class Ui
             if (!string.IsNullOrWhiteSpace(line)) yield return line;
     }
 
-    public static void Details(Window owner, Entry item, DateTime day, AppState state)
+    public static void Details(Window owner, Entry item, DateTime day, AppState state, Action? edit = null)
     {
         var details = new Window
         {
@@ -275,6 +275,8 @@ internal static class Ui
         }
         var buttons = Row();
         buttons.Margin = new(0, 18, 0, 0);
+        if (edit is not null)
+            buttons.Children.Add(Button("Upravit", () => { details.Close(); edit(); }, AccentFill, OnAccent));
         if (item.Url is { Length: > 0 } url)
         {
             var open = Button(item.IsTask ? "Otevřít v Todoistu" : "Otevřít v Kalendáři", () => OpenLink(owner, url));

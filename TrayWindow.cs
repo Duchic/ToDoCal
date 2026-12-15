@@ -93,6 +93,8 @@ internal sealed class TrayWindow : Window
         UseLayoutRounding = true;
         state.Changed += () => { if (shown) Render(); };
         state.AccountsChanged += async () => await RefreshIfOpenAsync();
+        state.CalendarChanged += async () => await RefreshIfOpenAsync();
+        state.EventSaved += feed.ApplyChange;
         Deactivated += (_, _) =>
         {
             if (!shown) return;

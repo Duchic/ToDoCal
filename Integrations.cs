@@ -7,6 +7,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -51,6 +52,15 @@ internal static class Api
     public static string? Field(this JsonElement item, string key) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) &&
         value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    public static bool Flag(this JsonElement item, string key) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) &&
+        value.ValueKind == JsonValueKind.True;
+
+    public static string Date(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static string FloatingTime(DateTime value) =>
+        value.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
 
     public static DateTime ParseDate(string value)
     {
@@ -97,12 +107,13 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         } while (!string.IsNullOrEmpty(cursor));
     }
 
-    public async Task<List<Entry>> LoadAsync(CancellationToken cancel)
+    public async Task<TodoistSnapshot> LoadAsync(CancellationToken cancel)
     {
-        Dictionary<string, string> projects = [];
+        Dictionary<string, AgendaGroup> projects = [];
         await ForEachAsync("projects", item =>
         {
-            if (item.Field("id") is { } id && item.Field("name") is { } name) projects[id] = name;
+            if (item.Field("id") is { } id && item.Field("name") is { } name)
+                projects[id] = new(id, name, Writable: !item.Flag("is_archived"), Primary: item.Flag("inbox"));
         }, cancel);
 
         Dictionary<string, Entry> tasks = [];
@@ -110,21 +121,101 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         {
             if (item.Field("id") is not { } id) return;
             var title = item.Field("content") ?? "Úkol";
-            var source = projects.GetValueOrDefault(item.Field("project_id") ?? "", "Todoist");
+            var groupId = item.Field("project_id") ?? "";
+            var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
             var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
             DateTime? start = due is null ? null : Api.ParseDate(due);
             DateTime? end = null;
-            if (start is { } time && due?.Length > 10 && item.TryGetProperty("duration", out var duration) &&
+            if (start is { } time && item.TryGetProperty("duration", out var duration) &&
                 duration.ValueKind == JsonValueKind.Object && duration.TryGetProperty("amount", out var amount) &&
-                amount.TryGetInt32(out var count) && count > 0 && duration.Field("unit") == "minute")
-                end = time.AddMinutes(count);
+                amount.TryGetInt32(out var count) && count > 0)
+                end = duration.Field("unit") switch
+                {
+                    "minute" when due?.Length > 10 => time.AddMinutes(count),
+                    "day" => time.AddDays(count),
+                    _ => null
+                };
             var priority = item.TryGetProperty("priority", out var value) && value.TryGetInt32(out var number)
                 ? Math.Clamp(number, 1, 4) : 1;
             tasks[id] = new(id, title, source, start, end, due?.Length == 10, priority,
                 Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
-                ParentId: item.Field("parent_id"));
+                ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
+                Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"));
         }, cancel);
-        return tasks.Values.ToList();
+        return new(tasks.Values.ToList(), projects.Values.ToList());
+    }
+
+    public async Task<string> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)
+    {
+        Dictionary<string, object?> args = [];
+        if (original is null || original.Title != draft.Title) args["content"] = draft.Title;
+        if (original is null || original.Notes != draft.Notes) args["description"] = draft.Notes ?? "";
+        if (original is null || original.Priority != draft.Priority) args["priority"] = draft.Priority;
+
+        JsonElement currentDue = default;
+        if (original is null) args["project_id"] = draft.GroupId;
+        else
+        {
+            args["id"] = original.Id;
+            using var fresh = await Api.GetAsync(client, BaseUrl + "tasks/" + Uri.EscapeDataString(original.Id),
+                token, "Todoist", cancel);
+            if (original.Version is { } version && fresh.RootElement.Field("updated_at") is { } currentVersion &&
+                currentVersion != version)
+                throw new InvalidOperationException("Úkol se mezitím změnil. Obnovte přehled a otevřete ho znovu.");
+            if (fresh.RootElement.TryGetProperty("due", out var due)) currentDue = due.Clone();
+        }
+
+        if (original is null || original.Start != draft.Start || original.AllDay != draft.AllDay)
+        {
+            if (draft.Start is { } start)
+            {
+                var zone = currentDue.Field("timezone");
+                var dueDate = draft.AllDay ? Api.Date(start) : zone is null
+                    ? Api.FloatingTime(start) : new DateTimeOffset(start).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+                Dictionary<string, object?> updatedDue = new() { ["date"] = dueDate };
+                if (currentDue.Flag("is_recurring"))
+                {
+                    updatedDue["is_recurring"] = true;
+                    updatedDue["string"] = currentDue.Field("string");
+                    if (currentDue.Field("lang") is { } language) updatedDue["lang"] = language;
+                }
+                if (!draft.AllDay && zone is not null) updatedDue["timezone"] = zone;
+                args["due"] = updatedDue;
+            }
+            else if (currentDue.Flag("is_recurring"))
+                throw new InvalidOperationException("Opakovaný úkol si musí ponechat termín.");
+            else if (original is not null) args["due"] = null;
+        }
+
+        var duration = draft.End - draft.Start;
+        if (duration != original?.End - original?.Start || original?.AllDay != draft.AllDay)
+        {
+            if (duration is { } length)
+                args["duration"] = new { amount = draft.AllDay ? (int)length.TotalDays : (int)length.TotalMinutes,
+                    unit = draft.AllDay ? "day" : "minute" };
+            else if (original?.End is not null) args["duration"] = null;
+        }
+        if (original is not null && args.Count == 1) return original.Id;
+
+        var commandId = (original is null ? Guid.ParseExact(draft.Id, "N") : Guid.NewGuid()).ToString("D");
+        Dictionary<string, object> command = new()
+        {
+            ["type"] = original is null ? "item_add" : "item_update", ["uuid"] = commandId, ["args"] = args
+        };
+        if (original is null) command["temp_id"] = draft.Id;
+        using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "sync");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new FormUrlEncodedContent([new("commands", JsonSerializer.Serialize(new[] { command }))]);
+        using var response = await client.SendAsync(request, cancel);
+        Api.Check(response, "Todoist");
+        await using var stream = await response.Content.ReadAsStreamAsync(cancel);
+        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancel);
+        if (!json.RootElement.TryGetProperty("sync_status", out var status) || status.Field(commandId) != "ok")
+            throw new InvalidOperationException("Todoist změnu nepřijal. Zkontrolujte termín a oprávnění v projektu.");
+        if (original is not null) return original.Id;
+        if (json.RootElement.TryGetProperty("temp_id_mapping", out var mapping) && mapping.Field(draft.Id) is { } id)
+            return id;
+        throw new InvalidOperationException("Todoist nepotvrdil identifikátor vytvořeného úkolu. Obnovte přehled.");
     }
 
     public async Task CompleteAsync(string id, CancellationToken cancel)
@@ -136,7 +227,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
     }
 }
 
-internal sealed record GoogleAccount(string ClientId, string ClientSecret, string RefreshToken);
+internal sealed record GoogleAccount(string ClientId, string ClientSecret, string RefreshToken, bool CanWrite = false);
 
 internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = null)
 {
@@ -144,6 +235,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
     private const string TokenUrl = "https://oauth2.googleapis.com/token";
     private const string CalendarListScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
     private const string EventsScope = "https://www.googleapis.com/auth/calendar.events.readonly";
+    private const string EditEventsScope = "https://www.googleapis.com/auth/calendar.events";
     private const string BundledClient = "ToDoCal.GoogleOAuthClient.json";
     private readonly HttpClient client = http ?? Api.Http;
     private readonly SemaphoreSlim tokenLock = new(1);
@@ -152,17 +244,25 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
 
     public static bool HasBundledClient => typeof(GoogleCalendar).Assembly.GetManifestResourceInfo(BundledClient) is not null;
 
-    public static async Task<GoogleAccount> ConnectAsync(string? jsonFile, CancellationToken cancel)
+    public static async Task<GoogleAccount> ConnectAsync(string? jsonFile, CancellationToken cancel,
+        bool write = false, GoogleAccount? existing = null)
     {
-        using var configuration = jsonFile is null
-            ? typeof(GoogleCalendar).Assembly.GetManifestResourceStream(BundledClient)
-                ?? throw new InvalidOperationException("V této verzi chybí konfigurace přihlášení ke Googlu.")
-            : File.OpenRead(jsonFile);
-        using var json = await JsonDocument.ParseAsync(configuration, cancellationToken: cancel);
-        if (!json.RootElement.TryGetProperty("installed", out var installed) ||
-            installed.Field("client_id") is not { Length: > 0 } id ||
-            installed.Field("client_secret") is not { Length: > 0 } secret)
-            throw new InvalidOperationException("Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače.");
+        var id = existing?.ClientId;
+        var secret = existing?.ClientSecret;
+        if (jsonFile is not null || HasBundledClient || existing is null)
+        {
+            using var configuration = jsonFile is null
+                ? typeof(GoogleCalendar).Assembly.GetManifestResourceStream(BundledClient)
+                    ?? throw new InvalidOperationException("V této verzi chybí konfigurace přihlášení ke Googlu.")
+                : File.OpenRead(jsonFile);
+            using var json = await JsonDocument.ParseAsync(configuration, cancellationToken: cancel);
+            if (!json.RootElement.TryGetProperty("installed", out var installed))
+                throw new InvalidOperationException("Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače.");
+            id = installed.Field("client_id");
+            secret = installed.Field("client_secret");
+        }
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret))
+            throw new InvalidOperationException("V konfiguraci Google chybí údaje desktopového klienta.");
 
         var state = RandomValue();
         var verifier = RandomValue();
@@ -173,7 +273,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         Api.Open("https://accounts.google.com/o/oauth2/v2/auth?" + Api.Query(new Dictionary<string, string>
         {
             ["client_id"] = id, ["redirect_uri"] = redirect, ["response_type"] = "code",
-            ["scope"] = $"{CalendarListScope} {EventsScope}",
+            ["scope"] = $"{CalendarListScope} {(write ? EditEventsScope : EventsScope)}",
             ["access_type"] = "offline", ["prompt"] = "consent", ["state"] = state,
             ["code_challenge"] = challenge, ["code_challenge_method"] = "S256"
         }));
@@ -187,12 +287,15 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         if (tokens.RootElement.Field("scope") is { } grantedScopes)
         {
             var granted = grantedScopes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (!granted.Contains(CalendarListScope) || !granted.Contains(EventsScope))
-                throw new InvalidOperationException("V prohlížeči povolte čtení seznamu kalendářů i událostí.");
+            if (!granted.Contains(CalendarListScope) ||
+                !(granted.Contains(EditEventsScope) || !write && granted.Contains(EventsScope)))
+                throw new InvalidOperationException(write
+                    ? "V prohlížeči povolte čtení seznamu kalendářů a úpravy událostí."
+                    : "V prohlížeči povolte čtení seznamu kalendářů i událostí.");
         }
         var refresh = tokens.RootElement.Field("refresh_token") ??
             throw new InvalidOperationException("Google nevydal obnovovací token. Zkuste připojení zopakovat.");
-        return new(id, secret, refresh);
+        return new(id, secret, refresh, write);
     }
 
     private static async Task<string> ReadCallbackAsync(
@@ -303,18 +406,23 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         } while (!string.IsNullOrEmpty(next));
     }
 
-    public async Task<List<Entry>> LoadAsync(DayRange range, CancellationToken cancel)
+    public async Task<List<AgendaGroup>> CalendarsAsync(CancellationToken cancel)
     {
         var token = await GetTokenAsync(cancel);
-        List<(string Id, string Name, string? Color)> calendars = [];
-        await ForEachAsync("users/me/calendarList", new() { ["minAccessRole"] = "reader" }, token, item =>
+        List<AgendaGroup> calendars = [];
+        await ForEachAsync("users/me/calendarList", new() { ["minAccessRole"] = "reader", ["showHidden"] = "true" }, token, item =>
         {
             if (item.Field("id") is not { } id) return;
-            if (!item.TryGetProperty("selected", out var selected) || selected.ValueKind != JsonValueKind.True) return;
-            calendars.Add((id, item.Field("summaryOverride") ?? item.Field("summary") ?? "Google Kalendář",
-                item.Field("backgroundColor")));
+            calendars.Add(new(id, item.Field("summaryOverride") ?? item.Field("summary") ?? "Google Kalendář",
+                item.Flag("selected"), item.Field("accessRole") is "owner" or "writer",
+                item.Field("backgroundColor"), item.Flag("primary")));
         }, cancel);
+        return calendars;
+    }
 
+    public async Task<List<Entry>> LoadAsync(DayRange range, IEnumerable<AgendaGroup> calendars, CancellationToken cancel)
+    {
+        var token = await GetTokenAsync(cancel);
         using var limit = new SemaphoreSlim(4);
         var loads = calendars.Select(async calendar =>
         {
@@ -339,12 +447,59 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
                     events.Add(new(calendar.Id + "/" + id, item.Field("summary") ?? "Událost",
                         calendar.Name, Api.ParseDate(from), Api.ParseDate(to), date is not null,
                         Color: calendar.Color, Location: item.Field("location"), Notes: item.Field("description"),
-                        Url: item.Field("htmlLink")));
+                        Url: item.Field("htmlLink"), GroupId: calendar.Id, RemoteId: id, Version: item.Field("etag"),
+                        Editable: calendar.Writable && !item.Flag("locked") && item.Field("eventType") is null or "default",
+                        Recurring: item.Field("recurringEventId") is not null));
                 }, cancel);
             }
             finally { limit.Release(); }
             return events;
         });
         return (await Task.WhenAll(loads)).SelectMany(x => x).DistinctBy(x => x.Id).ToList();
+    }
+
+    public async Task<string?> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)
+    {
+        if (!account.CanWrite) throw new InvalidOperationException("V nastavení povolte úpravy událostí Google.");
+        var token = await GetTokenAsync(cancel);
+        var creating = original is null;
+        var path = BaseUrl + $"calendars/{Uri.EscapeDataString(draft.GroupId!)}/events";
+        if (!creating) path += "/" + Uri.EscapeDataString(original!.RemoteId!);
+
+        Dictionary<string, object?> data = [];
+        if (creating) data["id"] = draft.Id;
+        if (creating || draft.Title != original!.Title) data["summary"] = draft.Title;
+        if (creating || draft.Notes != original!.Notes) data["description"] = draft.Notes ?? "";
+        if (creating || draft.Location != original!.Location) data["location"] = draft.Location ?? "";
+        if (creating || draft.Start != original!.Start || draft.End != original.End || draft.AllDay != original.AllDay)
+        {
+            data["start"] = Time(draft.Start!.Value);
+            data["end"] = Time(draft.End!.Value);
+        }
+        if (data.Count == 0) return original?.Version;
+
+        using var request = new HttpRequestMessage(creating ? HttpMethod.Post : HttpMethod.Patch, path)
+        {
+            Content = JsonContent.Create(data)
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (original?.Version is { } etag) request.Headers.TryAddWithoutValidation("If-Match", etag);
+        using var response = await client.SendAsync(request, cancel);
+        if (response.StatusCode == HttpStatusCode.PreconditionFailed)
+            throw new InvalidOperationException("Událost se mezitím změnila. Obnovte přehled a otevřete ji znovu.");
+        if (creating && response.StatusCode == HttpStatusCode.Conflict)
+        {
+            using var existing = await Api.GetAsync(client, path + "/" + draft.Id, token, "Google", cancel);
+            if (existing.RootElement.Field("id") == draft.Id) return existing.RootElement.Field("etag");
+        }
+        Api.Check(response, "Google");
+        return response.Headers.ETag?.ToString();
+
+        Dictionary<string, object?> Time(DateTime value)
+        {
+            if (draft.AllDay)
+                return new() { ["date"] = Api.Date(value), ["dateTime"] = null, ["timeZone"] = null };
+            return new() { ["dateTime"] = new DateTimeOffset(value).ToString("O", CultureInfo.InvariantCulture), ["date"] = null };
+        }
     }
 }

@@ -17,6 +17,9 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
 - Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim. Volba platí ihned a uloží se pro příští spuštění.
+- V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
+- Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. Přesun v měsíci zachová původní čas. Časová osa při přetažení zaokrouhluje na čtvrthodiny. U opakované položky se přesune konkrétní výskyt.
+- Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
 - Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
 - Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
 - Úkoly s datem bez času se zobrazují nad časovou osou. Úkoly zcela bez termínu jsou v nabídce **Bez termínu** pod hlavním přehledem.
@@ -35,7 +38,9 @@ Verzi bez přibalené konfigurace lze připojit pomocí vlastního klienta:
 3. V sekci [Clients](https://console.cloud.google.com/auth/clients) vytvořte klienta OAuth 2.0 typu **Desktop app** a stáhněte jeho konfigurační soubor JSON.
 4. V ToDoCal otevřete **Připojení účtů → Vybrat soubor JSON**. Vyberte stažený soubor a dokončete přihlášení v prohlížeči.
 
-Aplikace čte kalendáře, které jsou zapnuté v seznamu kalendářů vašeho účtu. Přístup můžete odebrat také v [nastavení účtu Google](https://myaccount.google.com/connections).
+Při prvním připojení se ToDoCal řídí viditelností kalendářů v Google Kalendáři. Výběr pak můžete změnit v levém panelu ToDoCal. Přístup můžete odebrat v [nastavení účtu Google](https://myaccount.google.com/connections).
+
+Pro vytváření, přesouvání a úpravy událostí zvolte **Nastavení → Připojení účtů → Povolit úpravy**. Google zobrazí nový souhlas. ToDoCal k zápisu potřebuje také vaše oprávnění upravovat události v konkrétním kalendáři.
 
 #### Sestavení s tlačítkem Přihlásit přes Google
 
@@ -45,7 +50,7 @@ Vydavatel vytvoří klienta typu **Desktop app** jednou a při sestavení použi
 dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:GoogleOAuthClientFile="C:/cesta/client_secret.json" -o dist
 ```
 
-V Google Auth Platform aplikace žádá dva rozsahy, `https://www.googleapis.com/auth/calendar.calendarlist.readonly` a `https://www.googleapis.com/auth/calendar.events.readonly`. Pro veřejnou distribuci nastavte publikum a dokončete ověření Googlu, pokud ho projekt vyžaduje. [Ověření aplikací Google OAuth](https://support.google.com/cloud/answer/13463073)
+V Google Auth Platform aplikace žádá `https://www.googleapis.com/auth/calendar.calendarlist.readonly` a buď `https://www.googleapis.com/auth/calendar.events.readonly` pro čtení, nebo `https://www.googleapis.com/auth/calendar.events` po výběru **Povolit úpravy**. Pro veřejnou distribuci nastavte publikum a dokončete ověření Googlu, pokud ho projekt vyžaduje. [Ověření aplikací Google OAuth](https://support.google.com/cloud/answer/13463073)
 
 ### Todoist
 

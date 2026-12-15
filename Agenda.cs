@@ -6,6 +6,13 @@ using System.Linq;
 namespace ToDoCal;
 
 internal enum AgendaView { Day, ThreeDays, Week, Month }
+internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, bool Writable = true,
+    string? Color = null, bool Primary = false)
+{
+    public override string ToString() => Name;
+}
+
+internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects);
 
 internal readonly record struct DayRange(DateTime Start, int Length)
 {
@@ -22,7 +29,9 @@ internal readonly record struct DayRange(DateTime Start, int Length)
 internal sealed record Entry(
     string Id, string Title, string Source, DateTime? Start, DateTime? End,
     bool AllDay = false, int Priority = 0, string? Color = null,
-    string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null)
+    string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
+    string? GroupId = null, string? RemoteId = null, string? Version = null,
+    bool Editable = true, bool Recurring = false)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -36,6 +45,29 @@ internal static class Agenda
     public static DateTime MonthStart(DateTime day) => new(day.Year, day.Month, 1);
     public static string Date(DateTime day, string format) => day.ToString(format, Czech);
     public static string Capital(string value) => value.Length == 0 ? value : char.ToUpper(value[0], Czech) + value[1..];
+
+    public static IReadOnlyList<AgendaGroup> DemoCalendars { get; } =
+        [new("Práce", "Práce", Color: "#6554D9", Primary: true), new("Osobní", "Osobní", Color: "#168776")];
+    public static IReadOnlyList<AgendaGroup> DemoProjects { get; } =
+        [new("Práce", "Práce"), new("Osobní", "Osobní"), new("Projekt Atlas", "Projekt Atlas"), new("Domácnost", "Domácnost")];
+
+    public static DateTime DropTime(DateTime day, double position, double hourHeight)
+    {
+        var minutes = Math.Clamp(Math.Floor(position / hourHeight * 4) * 15, 0, 23 * 60 + 45);
+        return day.AddMinutes(minutes);
+    }
+
+    public static Entry Reschedule(Entry entry, DateTime grabbedDay, DateTime target, bool keepTime)
+    {
+        if (entry.Start is not { } oldStart) return entry;
+        var targetDay = target.Date.AddDays((oldStart.Date - grabbedDay.Date).Days);
+        var allDay = keepTime && entry.AllDay;
+        var start = targetDay.Add(keepTime ? oldStart.TimeOfDay : target.TimeOfDay);
+        var length = entry.End - oldStart;
+        if (entry.AllDay && !allDay && length == TimeSpan.FromDays(1) && !entry.IsTask)
+            length = TimeSpan.FromHours(1);
+        return entry with { Start = start, End = length is { } span ? start + span : null, AllDay = allDay };
+    }
 
     public static DayRange Range(DateTime day, AgendaView view) => view switch
     {
@@ -107,6 +139,6 @@ internal static class Agenda
             else if (day.DayOfWeek == DayOfWeek.Friday)
                 Event("Shrnutí týdne", "Práce", 10, 0.75, "#6554D9");
         }
-        return items;
+        return items.Select(item => item with { GroupId = item.Source }).ToList();
     }
 }

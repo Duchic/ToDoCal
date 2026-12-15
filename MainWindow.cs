@@ -19,12 +19,18 @@ internal sealed class MainWindow : Window
     private DateTime focusDate = DateTime.Today;
     private AgendaView view = AgendaView.ThreeDays;
     private ScrollViewer? timeScroll;
+    private ScrollViewer? sourcesScroll;
+    private double sourcesOffset;
+    private DateTime lastDragScroll;
     private double desiredOffset = HourHeight * 8;
     private Border? clockLine;
     private SettingsWindow? settings;
     private bool fullscreen;
     private WindowState previousWindowState;
     private Rect previousBounds;
+    private bool calendarsExpanded;
+    private bool projectsExpanded;
+    private sealed record DraggedEntry(Entry Item, DateTime Day);
     public event Action? RefreshRequested;
     public event Action? TrayRequested;
 
@@ -47,6 +53,8 @@ internal sealed class MainWindow : Window
         frame.VerticalContentAlignment = VerticalAlignment.Stretch;
         state.Changed += () => { if (IsVisible) Render(); };
         state.AccountsChanged += async () => await RefreshAsync();
+        state.CalendarChanged += async () => await RefreshAsync();
+        state.EventSaved += feed.ApplyChange;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.F11 || (fullscreen && e.Key == Key.Escape))
@@ -220,11 +228,6 @@ internal sealed class MainWindow : Window
         var rule = Rule();
         rule.Margin = new(0, 22, 0, 16);
         top.Children.Add(rule);
-        var googleText = state.Demo || state.HasGoogle ? "Google Kalendář" : "Google · nepřipojeno";
-        var todoistText = state.Demo || state.HasTodoist ? "Todoist" : "Todoist · nepřipojeno";
-        top.Children.Add(Source(googleText, Accent));
-        top.Children.Add(Source(todoistText, "#BB4D62"));
-
         var bottom = Stack();
         DockPanel.SetDock(bottom, Dock.Bottom);
         panel.Children.Add(bottom);
@@ -241,19 +244,66 @@ internal sealed class MainWindow : Window
         var accounts = Button("Připojení účtů", () => OpenSettings(SettingsPage.Accounts), Surface, stroke: Line);
         accounts.HorizontalContentAlignment = HorizontalAlignment.Left;
         bottom.Children.Add(accounts);
-        panel.Children.Add(new Border());
+        var sources = Stack(
+            Source("Google Kalendář", Accent, state.Calendars, calendarsExpanded, false),
+            Source("Todoist", "#BB4D62", state.Projects, projectsExpanded, true));
+        sources.Margin = new(0, 0, 0, 8);
+        var viewer = Scroll(sources);
+        sourcesScroll = viewer;
+        viewer.Loaded += (_, _) => viewer.ScrollToVerticalOffset(sourcesOffset);
+        viewer.ScrollChanged += (_, e) =>
+        {
+            if (sourcesScroll == viewer && e.VerticalChange != 0) sourcesOffset = e.VerticalOffset;
+        };
+        panel.Children.Add(viewer);
         return Box(panel, SidebarFill, padding: new(17, 24, 17, 18));
     }
 
-    private static UIElement Source(string label, string color)
+    private UIElement Source(string label, string color, IReadOnlyList<AgendaGroup> groups, bool expanded, bool tasks)
     {
         var mark = Box(background: color, radius: 4);
         mark.Width = mark.Height = 8;
-        mark.Margin = new(0, 0, 9, 0);
+        mark.Margin = new(0, 0, 7, 0);
         mark.VerticalAlignment = VerticalAlignment.Center;
-        var row = Row(mark, Text(label, 12, Muted, true));
-        row.Margin = new(2, 0, 0, 9);
-        return row;
+        var button = Button(label, () =>
+        {
+            if (tasks) projectsExpanded = !projectsExpanded;
+            else calendarsExpanded = !calendarsExpanded;
+            Render();
+        }, SidebarFill, Ink, expanded ? $"Sbalit {label}" : $"Rozbalit {label}", padding: new(5, 0, 5, 0));
+        var header = Columns(GridLength.Auto, Fill, GridLength.Auto);
+        Put(header, mark, 0);
+        Put(header, Text(label, 12, Ink, true), 1);
+        Put(header, Text(expanded ? "⌄" : "›", 15, Muted), 2);
+        button.Content = header;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        System.Windows.Automation.AutomationProperties.SetItemStatus(button, expanded ? "Rozbaleno" : "Sbaleno");
+        var section = Stack(button);
+        if (!expanded) return section;
+        if (!(state.Demo || (tasks ? state.HasTodoist : state.HasGoogle)))
+        {
+            section.Children.Add(Button("Připojit účet", () => OpenSettings(SettingsPage.Accounts), SidebarFill, Accent));
+            return section;
+        }
+        if (groups.Count == 0)
+        {
+            var empty = Wrap(tasks ? "Žádné načtené projekty" : "Žádné načtené kalendáře", 11, Muted);
+            empty.Margin = new(12, 3, 0, 3);
+            section.Children.Add(empty);
+        }
+        foreach (var group in groups.OrderByDescending(g => g.Primary).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var check = new CheckBox
+            {
+                Content = Text(group.Name, 12, Muted), IsChecked = state.IsVisible(group, tasks),
+                Margin = new(12, 3, 4, 3), Padding = new(4, 0, 0, 0), ToolTip = group.Name
+            };
+            System.Windows.Automation.AutomationProperties.SetName(check, group.Name);
+            check.Checked += (_, _) => state.SetGroupVisibility(group, tasks, true);
+            check.Unchecked += (_, _) => state.SetGroupVisibility(group, tasks, false);
+            section.Children.Add(check);
+        }
+        return section;
     }
 
     private FrameworkElement Header(DayRange range)
@@ -276,11 +326,14 @@ internal sealed class MainWindow : Window
         top.Children.Add(heading);
         Put(panel, top, 0);
         var controls = Row(
+            Button("+ Událost", () => _ = EditAsync(false, this), AccentFill, OnAccent),
+            Button("+ Úkol", () => _ = EditAsync(true, this), Surface, stroke: Line),
             Button("↻", () => RefreshRequested?.Invoke(), Surface, hint: "Obnovit (F5)", size: 16, stroke: Line),
             Button(fullscreen ? "Ukončit celou obrazovku" : "Celá obrazovka", ToggleFullscreen,
                 Surface, hint: "Přepnout režim celé obrazovky (F11)", stroke: Line));
         controls.VerticalAlignment = VerticalAlignment.Top;
-        controls.Children[1].SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 0, 0));
+        foreach (var control in controls.Children.OfType<FrameworkElement>().Skip(1))
+            control.Margin = new(6, 0, 0, 0);
         Put(panel, controls, 1);
 
         var navigation = Row(
@@ -299,6 +352,7 @@ internal sealed class MainWindow : Window
                 mode == view ? AccentFill : Surface, mode == view ? OnAccent : Muted, height: 29));
         var segment = Box(switcher, Surface, 8, new(3), Line);
         segment.VerticalAlignment = VerticalAlignment.Bottom;
+        segment.HorizontalAlignment = HorizontalAlignment.Right;
         Put(panel, segment, 1, 1);
         return panel;
     }
@@ -336,7 +390,7 @@ internal sealed class MainWindow : Window
             panel.Children.Clear();
             panel.Children.Add(Text("Úkoly bez termínu", 22, Ink, true));
             foreach (var task in state.Tasks.Where(x => x.Start is null).OrderByDescending(x => x.Priority))
-                panel.Children.Add(ItemRow(task, DateTime.Today, true));
+                panel.Children.Add(ItemRow(task, DateTime.Today, true, dialog));
             if (state.ActionError is { } error) panel.Children.Add(Wrap(error, 12, Danger));
         }
         Load();
@@ -344,6 +398,82 @@ internal sealed class MainWindow : Window
         dialog.Closed += (_, _) => state.Changed -= Load;
         dialog.Content = Scroll(panel);
         dialog.ShowDialog();
+    }
+
+    private void OpenItem(Entry item, DateTime day, Window owner)
+    {
+        Action? edit = item.Editable && !state.IsPending(item) ? () => _ = EditAsync(item.IsTask, owner, item) : null;
+        Details(owner, item, day, state, edit);
+    }
+
+    private async Task EditAsync(bool task, Window owner, Entry? item = null)
+    {
+        if (!state.Demo && (task ? !state.HasTodoist : !state.CanWriteGoogle))
+        {
+            OpenSettings(SettingsPage.Accounts);
+            if (task ? !state.HasTodoist : !state.CanWriteGoogle) return;
+        }
+        if ((task ? state.Projects : state.Calendars).Count == 0)
+        {
+            if (task) await state.ReloadTasksAsync();
+            else await RefreshAsync();
+        }
+        var groups = (task ? state.Projects : state.Calendars).Where(x => x.Writable).ToList();
+        if (item is not null && item.GroupId is { } id && groups.All(x => x.Id != id))
+            groups.Add(new(id, item.Source, Color: item.Color));
+        if (groups.Count == 0)
+        {
+            var error = task ? state.TodoistError : feed.Error;
+            MessageBox.Show(owner, error ?? (task ? "Nenašel se žádný dostupný projekt Todoistu."
+                : "Nenašel se žádný kalendář s oprávněním k úpravám."), Title);
+            return;
+        }
+        if (item is not null && !state.CanEdit(item)) return;
+        new EntryEditor(owner, state, task, focusDate, item, groups).ShowDialog();
+    }
+
+    private void EnableDrag(FrameworkElement target, Entry item, DateTime day)
+    {
+        if (!state.CanEdit(item) || item.Start is null || state.IsPending(item)) return;
+        Point? start = null;
+        target.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(target);
+        target.PreviewMouseLeftButtonUp += (_, _) => start = null;
+        target.PreviewMouseMove += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || start is not { } origin) return;
+            var delta = e.GetPosition(target) - origin;
+            if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            start = null;
+            e.Handled = true;
+            DragDrop.DoDragDrop(target, new DataObject(typeof(DraggedEntry), new DraggedEntry(item, day)), DragDropEffects.Move);
+        };
+    }
+
+    private void EnableDrop(FrameworkElement element, DateTime day, bool keepTime)
+    {
+        element.AllowDrop = true;
+        element.DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(DraggedEntry)) ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+            if (keepTime || e.Effects == DragDropEffects.None || timeScroll is not { } viewer) return;
+            if ((DateTime.UtcNow - lastDragScroll).TotalMilliseconds < 65) return;
+            var y = e.GetPosition(viewer).Y;
+            var step = y < 28 ? -22 : y > viewer.ViewportHeight - 28 ? 22 : 0;
+            if (step == 0) return;
+            lastDragScroll = DateTime.UtcNow;
+            viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
+        };
+        element.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(typeof(DraggedEntry)) is not DraggedEntry item) return;
+            var destination = keepTime ? day : Agenda.DropTime(day, e.GetPosition(element).Y, HourHeight);
+            var updated = Agenda.Reschedule(item.Item, item.Day, destination, keepTime);
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+            Dispatcher.BeginInvoke(() => _ = state.MoveAsync(item.Item, updated));
+        };
     }
 
     private static Grid DaysGrid(int count, bool gutter = false)
@@ -381,7 +511,9 @@ internal sealed class MainWindow : Window
             var list = Scroll(strip);
             list.MaxHeight = 125;
             list.MinHeight = 32;
-            Put(all, ColumnBorder(list, background), index + 1);
+            var lane = ColumnBorder(list, background);
+            EnableDrop(lane, day, keepTime: true);
+            Put(all, lane, index + 1);
         }
         if (hasAllDay) { top.Children.Add(all); top.Children.Add(Rule()); }
 
@@ -424,6 +556,7 @@ internal sealed class MainWindow : Window
             Background = Brush(day == DateTime.Today ? TodayTimeline :
                 day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? WeekendFill : Surface)
         };
+        EnableDrop(field, day, keepTime: false);
         void Place(FrameworkElement element, double start, double inset, double leftFraction = 0, double widthFraction = 1)
         {
             void Adjust()
@@ -491,8 +624,9 @@ internal sealed class MainWindow : Window
         }
         var color = item.IsTask ? Priority(item.Priority).Text : CalendarText;
         var meta = $"{Agenda.Time(item, day)} · {item.Source}";
-        var detail = Button(item.Title, () => Details(this, item, day, state), "#00FFFFFF", color,
+        var detail = Button(item.Title, () => OpenItem(item, day, this), "#00FFFFFF", color,
             ItemDetails(item, day), Math.Max(1, height - 2), new Thickness(0), 12);
+        EnableDrag(detail, item, day);
         detail.HorizontalContentAlignment = HorizontalAlignment.Left;
         if (height >= 32)
             detail.Content = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
@@ -505,7 +639,7 @@ internal sealed class MainWindow : Window
         return card;
     }
 
-    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact)
+    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, Window? owner = null)
     {
         var bg = item.IsTask ? TaskList : CalendarList;
         var row = Columns(GridLength.Auto, Fill);
@@ -523,8 +657,9 @@ internal sealed class MainWindow : Window
             Put(row, mark, 0);
         }
         var time = !item.AllDay && item.Start is { } start ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
-        var open = Button(time + item.Title, () => Details(this, item, day, state), bg, Ink,
+        var open = Button(time + item.Title, () => OpenItem(item, day, owner ?? this), bg, Ink,
             ItemDetails(item, day), compact ? 31 : 26, new(2, 0, 2, 0), 11);
+        EnableDrag(open, item, day);
         if (compact)
             open.Content = Stack(Text(time + item.Title, 11, Ink, true), Text(item.Source, 10, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -569,6 +704,7 @@ internal sealed class MainWindow : Window
             cell.Children.Add(scroll);
             var border = Box(cell, bg, stroke: Line);
             border.BorderThickness = new(1, 1, 0, 0);
+            EnableDrop(border, day, keepTime: true);
             Put(month, border, index % 7, index / 7);
         }
         dock.Children.Add(month);

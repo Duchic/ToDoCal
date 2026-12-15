@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
 namespace ToDoCal;
 
-internal sealed record UserSettings(bool DarkMode = false)
+internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null)
 {
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ToDoCal", "settings.json");
