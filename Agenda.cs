@@ -31,7 +31,7 @@ internal sealed record Entry(
     bool AllDay = false, int Priority = 0, string? Color = null,
     string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
     string? GroupId = null, string? RemoteId = null, string? Version = null,
-    bool Editable = true, bool Recurring = false)
+    bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -86,19 +86,23 @@ internal static class Agenda
         return end == updated ? item : item with { End = updated };
     }
 
-    public static Entry Reschedule(Entry entry, DateTime grabbedDay, DateTime target, bool keepTime)
+    public static Entry Reschedule(Entry entry, DateTime grabbedDay, DateTime target, bool keepTime, int taskDurationMinutes)
     {
-        if (entry.Start is not { } oldStart)
-            return entry.IsTask
-                ? entry with { Start = keepTime ? target.Date : target, End = null, AllDay = keepTime }
-                : entry;
-        var targetDay = target.Date.AddDays((oldStart.Date - grabbedDay.Date).Days);
-        var allDay = keepTime && entry.AllDay;
-        var start = targetDay.Add(keepTime ? oldStart.TimeOfDay : target.TimeOfDay);
-        var length = entry.End - oldStart;
-        if (entry.AllDay && !allDay && length == TimeSpan.FromDays(1) && !entry.IsTask)
+        if (entry.Start is null && !entry.IsTask) return entry;
+        var targetDay = entry.Start is { } original
+            ? target.Date.AddDays((original.Date - grabbedDay.Date).Days) : target.Date;
+        var allDay = keepTime && (entry.AllDay || entry.Start is null);
+        var start = targetDay.Add(keepTime ? entry.Start?.TimeOfDay ?? TimeSpan.Zero : target.TimeOfDay);
+        var length = entry.End - entry.Start;
+        if (!keepTime && entry.IsTask && (length is null || length <= TimeSpan.Zero))
+            length = entry.DurationWithoutTime ?? TimeSpan.FromMinutes(taskDurationMinutes);
+        if (!keepTime && !entry.IsTask && entry.AllDay && length == TimeSpan.FromDays(1))
             length = TimeSpan.FromHours(1);
-        return entry with { Start = start, End = length is { } span ? start + span : null, AllDay = allDay };
+        return entry with
+        {
+            Start = start, End = length is { } span ? start + span : null, AllDay = allDay,
+            DurationWithoutTime = allDay ? entry.DurationWithoutTime : null
+        };
     }
 
     public static DayRange Range(DateTime day, AgendaView view, bool hideWeekends = false) => view switch

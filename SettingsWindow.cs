@@ -13,7 +13,7 @@ using static ToDoCal.Ui;
 
 namespace ToDoCal;
 
-internal enum SettingsPage { Appearance, WorkHours, Accounts }
+internal enum SettingsPage { Appearance, WorkHours, Planning, Accounts }
 
 internal sealed class SettingsWindow : Window
 {
@@ -58,12 +58,13 @@ internal sealed class SettingsWindow : Window
         root.Children.Clear();
         root.Children.Add(Text("Nastavení", 24, Ink, true));
         var tabs = Row(Tab("Vzhled", SettingsPage.Appearance), Tab("Pracovní hodiny", SettingsPage.WorkHours),
-            Tab("Připojení účtů", SettingsPage.Accounts));
+            Tab("Plánování", SettingsPage.Planning), Tab("Připojení účtů", SettingsPage.Accounts));
         tabs.Margin = new(0, 9, 0, 0);
         root.Children.Add(tabs);
 
         if (page == SettingsPage.Appearance) AddAppearance();
         else if (page == SettingsPage.WorkHours) AddWorkHours();
+        else if (page == SettingsPage.Planning) AddPlanning();
         else AddAccounts();
 
         var bottom = Row();
@@ -193,12 +194,7 @@ internal sealed class SettingsWindow : Window
 
         static (StackPanel Field, TextBox Input) TimeField(string label, int minutes)
         {
-            var input = new TextBox
-            {
-                Text = FormatTime(minutes), FontSize = 14, Padding = new(7, 5, 7, 5), Margin = new(0, 4, 0, 0),
-                Background = Brush(Backdrop), Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
-            };
-            AutomationProperties.SetName(input, label);
+            var input = PreferencesInput(label, FormatTime(minutes));
             return (Stack(Text(label, 13, Ink, true), input), input);
         }
 
@@ -214,6 +210,61 @@ internal sealed class SettingsWindow : Window
             minutes = time.Hour * 60 + time.Minute;
             return true;
         }
+    }
+
+    private void AddPlanning()
+    {
+        const string label = "Výchozí délka úkolu (min)";
+        var minutes = PreferencesInput(label, state.Preferences.TaskDurationMinutes.ToString(CultureInfo.CurrentCulture));
+        minutes.Width = 105;
+        minutes.HorizontalAlignment = HorizontalAlignment.Left;
+        var feedback = Wrap("", 13, Muted);
+        feedback.Margin = new(0, 8, 0, 0);
+        feedback.Visibility = Visibility.Collapsed;
+        minutes.TextChanged += (_, _) => feedback.Visibility = Visibility.Collapsed;
+        var save = Button("Uložit délku", Save, AccentFill, OnAccent);
+        save.HorizontalAlignment = HorizontalAlignment.Left;
+        save.Margin = new(0, 12, 0, 0);
+        AddCard(Stack(Text(label, 16, Ink, true),
+            Wrap("Použije se při přetažení úkolu bez vlastní délky na časovou osu.", 13, Muted),
+            minutes, save, feedback));
+
+        void Save()
+        {
+            if (!int.TryParse(minutes.Text, out var value) || !UserSettings.ValidTaskDuration(value))
+            {
+                ShowFeedback($"Zadejte celé číslo od 1 do {UserSettings.MaxTaskMinutes} minut.", Danger);
+                return;
+            }
+            try
+            {
+                state.SetTaskDuration(value);
+                minutes.Text = value.ToString(CultureInfo.CurrentCulture);
+                ShowFeedback("Výchozí délka je uložená.", Muted);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowFeedback("Výchozí délku se nepodařilo uložit.", Danger);
+            }
+        }
+
+        void ShowFeedback(string message, string color)
+        {
+            feedback.Text = message;
+            feedback.Foreground = Brush(color);
+            feedback.Visibility = Visibility.Visible;
+        }
+    }
+
+    private static TextBox PreferencesInput(string label, string value)
+    {
+        var input = new TextBox
+        {
+            Text = value, FontSize = 14, Padding = new(7, 5, 7, 5), Margin = new(0, 4, 0, 0),
+            Background = Brush(Backdrop), Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
+        };
+        AutomationProperties.SetName(input, label);
+        return input;
     }
 
     private void AddAccounts()

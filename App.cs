@@ -181,6 +181,15 @@ internal sealed class AppState
         WorkHoursChanged?.Invoke();
     }
 
+    public void SetTaskDuration(int minutes)
+    {
+        if (!UserSettings.ValidTaskDuration(minutes)) throw new ArgumentOutOfRangeException(nameof(minutes));
+        if (minutes == Preferences.TaskDurationMinutes) return;
+        var updated = Preferences with { TaskDurationMinutes = minutes };
+        updated.Save(settingsPath);
+        Preferences = updated;
+    }
+
     public void SetGoogle(GoogleAccount? account)
     {
         AccountStore.Save("Google", account);

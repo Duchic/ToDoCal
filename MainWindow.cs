@@ -24,10 +24,10 @@ internal sealed class MainWindow : Window
     private DayRange renderedRange;
     private ScrollViewer? timeScroll;
     private ScrollViewer? sourcesScroll;
-    private ScrollViewer? unscheduledScroll;
-    private Border? unscheduledHost;
+    private ScrollViewer? planningScroll;
+    private Border? planningHost;
     private double sourcesOffset;
-    private double unscheduledOffset;
+    private double planningOffset;
     private double? drawerAnimationStart;
     private DateTime lastDragScroll;
     private FrameworkElement? dropPreviewTarget;
@@ -43,7 +43,9 @@ internal sealed class MainWindow : Window
     private Rect previousBounds;
     private bool calendarsExpanded;
     private bool projectsExpanded;
-    private bool unscheduledOpen;
+    private bool planningOpen;
+    private PlanningTab planningTab;
+    private enum PlanningTab { Undated, Untimed, Overdue }
     private sealed record DraggedEntry(Entry Item, DateTime Day);
     private delegate void DrawTimelinePreview(Entry draft, DateTime slot, Border? resizingCard = null);
     public event Action? RefreshRequested;
@@ -89,9 +91,9 @@ internal sealed class MainWindow : Window
                 return;
             }
             if (dragging) return;
-            if (e.Key == Key.Escape && unscheduledOpen)
+            if (e.Key == Key.Escape && planningOpen)
             {
-                ToggleUnscheduled();
+                TogglePlanning();
                 e.Handled = true;
                 return;
             }
@@ -199,7 +201,7 @@ internal sealed class MainWindow : Window
         var range = CurrentRange;
         renderedRange = range;
         var items = state.GetEntries(range, feed.Events).ToArray();
-        var unscheduled = state.Tasks.Where(x => x.Start is null).OrderByDescending(x => x.Priority).ToArray();
+        var planning = PlanningTasks(items);
         var shell = Columns(new GridLength(204), Fill);
         Put(shell, Sidebar(), 0);
 
@@ -207,7 +209,7 @@ internal sealed class MainWindow : Window
         var header = Header(range);
         DockPanel.SetDock(header, Dock.Top);
         workspace.Children.Add(header);
-        var footer = Footer(items, unscheduled.Length);
+        var footer = Footer(items, planning.Where(group => group.Key.HasValue).Sum(group => group.Count()));
         DockPanel.SetDock(footer, Dock.Bottom);
         workspace.Children.Add(footer);
         var content = view == AgendaView.Month ? Month(range, items) : Timeline(range, items, desiredOffset);
@@ -215,7 +217,7 @@ internal sealed class MainWindow : Window
         card.ClipToBounds = true;
         var agendaBody = Columns(Fill, GridLength.Auto);
         agendaBody.Margin = new(20, 0, 20, 0);
-        AddUnscheduledDrawer(agendaBody, unscheduled);
+        AddPlanningDrawer(agendaBody, planning);
         Put(agendaBody, card, 0);
         workspace.Children.Add(agendaBody);
         Put(shell, workspace, 1);
@@ -405,7 +407,25 @@ internal sealed class MainWindow : Window
         return panel;
     }
 
-    private FrameworkElement Footer(Entry[] items, int unscheduled)
+    private ILookup<PlanningTab?, Entry> PlanningTasks(Entry[] items)
+    {
+        var today = DateTime.Today;
+        var tasks = state.Tasks;
+        if (state.Demo)
+        {
+            var recent = state.GetEntries(new(today.AddDays(-7), 7), []);
+            tasks = tasks.Concat(items).Concat(recent).Where(x => x.IsTask).DistinctBy(x => x.Id);
+        }
+        return tasks.ToLookup<Entry, PlanningTab?>(task => task.Start switch
+        {
+            null => PlanningTab.Undated,
+            { } start when start.Date < today => PlanningTab.Overdue,
+            _ when task.AllDay => PlanningTab.Untimed,
+            _ => null
+        });
+    }
+
+    private FrameworkElement Footer(Entry[] items, int planningCount)
     {
         var errors = new[] { state.ActionError, feed.Error, state.TodoistError, state.StorageError }
             .OfType<string>().ToArray();
@@ -417,66 +437,85 @@ internal sealed class MainWindow : Window
         var label = Wrap(status, 12, errors.Length > 0 ? Danger : Muted);
         label.MinHeight = 27;
         Put(grid, label, 0);
-        if (state.HasTodoist || state.Demo || unscheduledOpen)
+        if (state.HasTodoist || state.Demo || planningOpen)
         {
-            var drawerButton = Button($"Bez termínu ({unscheduled})", ToggleUnscheduled,
-                unscheduledOpen ? Soft : Backdrop, unscheduledOpen ? Accent : Muted, height: 28);
-            AutomationProperties.SetItemStatus(drawerButton, unscheduledOpen ? "Panel otevřený" : "Panel zavřený");
+            var drawerButton = Button($"Plánování úkolů ({planningCount})", TogglePlanning,
+                planningOpen ? Soft : Backdrop, planningOpen ? Accent : Muted, "Panel plánování úkolů", height: 28);
+            AutomationProperties.SetItemStatus(drawerButton, planningOpen ? "Panel otevřený" : "Panel zavřený");
             Put(grid, drawerButton, 1);
         }
         return grid;
     }
 
-    private void ToggleUnscheduled()
+    private void TogglePlanning()
     {
-        drawerAnimationStart = unscheduledHost?.ActualWidth ?? 0;
-        unscheduledOpen = !unscheduledOpen;
+        drawerAnimationStart = planningHost?.ActualWidth ?? 0;
+        planningOpen = !planningOpen;
         Render();
     }
 
-    private void AddUnscheduledDrawer(Grid agendaBody, Entry[] unscheduled)
+    private void AddPlanningDrawer(Grid agendaBody, ILookup<PlanningTab?, Entry> tasks)
     {
         var animationStart = drawerAnimationStart;
         drawerAnimationStart = null;
-        unscheduledHost = null;
-        unscheduledScroll = null;
-        if (!unscheduledOpen && animationStart is not > 0) return;
+        planningHost = null;
+        planningScroll = null;
+        if (!planningOpen && animationStart is not > 0) return;
 
         var heading = Columns(Fill, GridLength.Auto);
-        Put(heading, Text("Bez termínu", 17, Ink, true), 0);
-        Put(heading, Button("×", ToggleUnscheduled, Backdrop, Muted, "Zavřít panel Bez termínu",
+        Put(heading, Text("Plánování úkolů", 16, Ink, true), 0);
+        Put(heading, Button("×", TogglePlanning, Backdrop, Muted, "Zavřít panel plánování úkolů",
             27, new Thickness(7, 0, 7, 0), 16), 1);
         var hint = Wrap(view == AgendaView.Month ? "Přetáhněte úkol na den v kalendáři."
             : "Přetáhněte úkol na vybraný čas.", 12, Muted);
-        hint.Margin = new(0, 5, 0, 10);
-        var header = Stack(heading, hint, Rule());
+        hint.Margin = new(0, 5, 0, 8);
+        var tabs = new WrapPanel { Margin = new(0, 0, 0, 5) };
+        foreach (var (tab, label) in new[]
+        {
+            (PlanningTab.Undated, "Bez termínu"), (PlanningTab.Untimed, "Bez času"), (PlanningTab.Overdue, "Po termínu")
+        })
+        {
+            var selected = tab == planningTab;
+            var button = Button($"{label} {tasks[tab].Count()}", () =>
+            {
+                if (planningTab == tab) return;
+                planningTab = tab;
+                planningOffset = 0;
+                Render();
+            }, selected ? Soft : Backdrop, selected ? Accent : Muted, label, 25, new(5, 0, 5, 0), 11);
+            button.Margin = new(0, 0, 3, 3);
+            AutomationProperties.SetItemStatus(button, selected ? "Vybráno" : "");
+            tabs.Children.Add(button);
+        }
+        var header = Stack(heading, hint, tabs, Rule());
         header.Margin = new(3, 0, 3, 5);
         var content = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         content.Children.Add(header);
 
         var panel = Stack();
-        foreach (var task in unscheduled)
-            panel.Children.Add(ItemRow(task, focusDate, true));
-        if (unscheduled.Length == 0)
+        var entries = tasks[planningTab];
+        foreach (var task in entries.OrderBy(x => x.Start).ThenByDescending(x => x.Priority))
+            panel.Children.Add(ItemRow(task, task.Start?.Date ?? focusDate, true, showSchedule: true));
+        if (!entries.Any())
         {
-            var empty = Wrap(state.LoadingTasks ? "Načítám úkoly…" : "Žádné úkoly bez termínu.", 12, Muted);
+            var empty = Wrap(state.LoadingTasks ? "Načítám úkoly…" : "V této záložce nejsou žádné úkoly.", 12, Muted);
             empty.Margin = new(3, 7, 3, 7);
             panel.Children.Add(empty);
         }
         var list = Scroll(panel);
-        unscheduledScroll = list;
-        list.Loaded += (_, _) => list.ScrollToVerticalOffset(unscheduledOffset);
+        planningScroll = list;
+        list.Loaded += (_, _) => list.ScrollToVerticalOffset(planningOffset);
         list.ScrollChanged += (_, e) =>
         {
-            if (unscheduledScroll == list && e.VerticalChange != 0) unscheduledOffset = e.VerticalOffset;
+            if (planningScroll == list && e.VerticalChange != 0) planningOffset = e.VerticalOffset;
         };
         content.Children.Add(list);
 
         const double gap = 10;
         double DrawerWidth(double available) => Math.Clamp(available * 0.28, 180, 277);
         var width = DrawerWidth(Math.Max(0, (ActualWidth > 0 ? ActualWidth : Width) - 244));
-        var open = unscheduledOpen;
+        var open = planningOpen;
         var slide = new TranslateTransform();
         var drawer = Box(content, radius: 11, padding: new(10), stroke: Line);
         drawer.Width = width - gap;
@@ -487,8 +526,8 @@ internal sealed class MainWindow : Window
             Child = drawer, ClipToBounds = true, Width = open ? width : 0,
             IsEnabled = open, IsHitTestVisible = open
         };
-        AutomationProperties.SetName(host, "Panel úkolů bez termínu");
-        unscheduledHost = host;
+        AutomationProperties.SetName(host, "Plánování úkolů Todoistu");
+        planningHost = host;
         Put(agendaBody, host, 1);
         var animating = animationStart is { } from && from != host.Width && SystemParameters.ClientAreaAnimation;
         if (animating)
@@ -621,7 +660,8 @@ internal sealed class MainWindow : Window
         {
             if (e.Data.GetData(typeof(DraggedEntry)) is not DraggedEntry item) return null;
             var slot = keepTime ? day : Agenda.DropTime(day, e.GetPosition(element).Y, HourHeight);
-            return (item.Item, Agenda.Reschedule(item.Item, item.Day, slot, keepTime), slot);
+            return (item.Item, Agenda.Reschedule(item.Item, item.Day, slot, keepTime,
+                state.Preferences.TaskDurationMinutes), slot);
         }
 
         element.AllowDrop = true;
@@ -997,7 +1037,7 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact)
+    private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, bool showSchedule = false)
     {
         var bg = item.IsTask ? TaskList : CalendarList;
         var row = Columns(GridLength.Auto, Fill);
@@ -1014,13 +1054,20 @@ internal sealed class MainWindow : Window
             mark.Margin = new(3, 4, 3, 4);
             Put(row, mark, 0);
         }
-        var time = !item.AllDay && item.Start is { } start ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
+        var time = !showSchedule && !item.AllDay && item.Start is { } start
+            ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
+        var schedule = showSchedule && item.Start is { } scheduled
+            ? Agenda.Date(scheduled, scheduled.Year == DateTime.Today.Year ? "d. M." : "d. M. yyyy")
+            : null;
+        if (schedule is not null && !item.AllDay) schedule += " " + Agenda.Date(item.Start!.Value, "HH:mm");
         var hint = ItemDetails(item, day);
-        if (item.IsTask && item.Start is null) hint += "\nPřetažením úkol naplánujete";
+        if (showSchedule)
+            hint += schedule is null ? "\nPřetažením úkol naplánujete" : $"\nTermín {schedule}\nPřetažením změníte termín";
         var open = Button(time + item.Title, () => OpenItem(item, day, this), bg, Ink,
             hint, compact ? 31 : 26, new(2, 0, 2, 0), 11);
         if (compact)
-            open.Content = Stack(Text(time + item.Title, 11, Ink, true), Text(item.Source, 10, Muted));
+            open.Content = Stack(Text(time + item.Title, 11, Ink, true),
+                Text(schedule is null ? item.Source : $"{schedule} · {item.Source}", 10, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
         Put(row, open, 1);
         var box = Box(row, bg, 5);

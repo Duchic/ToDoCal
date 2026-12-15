@@ -125,22 +125,30 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
             var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
             DateTime? start = due is null ? null : Api.ParseDate(due);
+            var allDay = due?.Length == 10;
             DateTime? end = null;
-            if (start is { } time && item.TryGetProperty("duration", out var duration) &&
+            TimeSpan? durationWithoutTime = null;
+            if (item.TryGetProperty("duration", out var duration) &&
                 duration.ValueKind == JsonValueKind.Object && duration.TryGetProperty("amount", out var amount) &&
                 amount.TryGetInt32(out var count) && count > 0)
-                end = duration.Field("unit") switch
+            {
+                var unit = duration.Field("unit");
+                TimeSpan? span = unit switch
                 {
-                    "minute" when due?.Length > 10 => time.AddMinutes(count),
-                    "day" => time.AddDays(count),
+                    "minute" => TimeSpan.FromMinutes(count),
+                    "day" => TimeSpan.FromDays(count),
                     _ => null
                 };
+                if (start is { } time && (!allDay || unit == "day")) end = time + span;
+                else durationWithoutTime = span;
+            }
             var priority = item.TryGetProperty("priority", out var value) && value.TryGetInt32(out var number)
                 ? Math.Clamp(number, 1, 4) : 1;
-            tasks[id] = new(id, title, source, start, end, due?.Length == 10, priority,
+            tasks[id] = new(id, title, source, start, end, allDay, priority,
                 Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
                 ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
-                Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"));
+                Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
+                DurationWithoutTime: durationWithoutTime);
         }, cancel);
         return new(tasks.Values.ToList(), projects.Values.ToList());
     }
