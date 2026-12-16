@@ -117,7 +117,10 @@ internal sealed class AppState
 {
     private readonly string settingsPath;
     private CancellationTokenSource? taskRequest;
+    private CancellationTokenSource? completedRequest;
     private List<Entry> tasks = [];
+    private List<Entry> remoteCompleted = [];
+    private CompletionHistory completionHistory;
     private List<AgendaGroup> calendars = [];
     private List<AgendaGroup> projects = [];
     private Dictionary<string, TodoistSection> taskSections = [];
@@ -133,6 +136,7 @@ internal sealed class AppState
     public event Action? AccountsChanged;
     public event Action? CalendarChanged;
     public event Action? WorkHoursChanged;
+    public event Action? CompletedVisibilityChanged;
     public event Action<Entry>? EventSaved;
     public string? TodoistError { get; private set; }
     public string? StorageError { get; }
@@ -155,13 +159,16 @@ internal sealed class AppState
         this.settingsPath = settingsPath ?? UserSettings.DefaultPath;
         Preferences = UserSettings.Load(this.settingsPath);
         Ui.ApplyTheme(Preferences.DarkMode, Preferences.AccentColor);
+        string? storedTodoist = null;
         try
         {
-            if (AccountStore.Read<string>("Todoist") is { } token) todoist = new(token);
+            storedTodoist = AccountStore.Read<string>("Todoist");
+            if (storedTodoist is not null) todoist = new(storedTodoist);
             GoogleAuthorization = AccountStore.Read<GoogleAccount>("Google");
             if (GoogleAuthorization is { } account) google = new(account);
         }
         catch (Exception ex) { StorageError = Api.UserError(ex); }
+        completionHistory = new(this.settingsPath, storedTodoist);
         demo = !HasGoogle && !HasTodoist;
     }
 
@@ -207,6 +214,16 @@ internal sealed class AppState
         return null;
     }
 
+    public void SetCompletedVisibility(bool visible)
+    {
+        if (visible == Preferences.ShowCompletedTasks) return;
+        var updated = Preferences with { ShowCompletedTasks = visible };
+        updated.Save(settingsPath);
+        Preferences = updated;
+        CompletedVisibilityChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
     public void SetGoogle(GoogleAccount? account)
     {
         AccountStore.Save("Google", account);
@@ -220,6 +237,8 @@ internal sealed class AppState
     {
         AccountStore.Save("Todoist", token);
         todoist = token is null ? null : new(token);
+        completionHistory = new(settingsPath, token);
+        remoteCompleted = [];
         tasks = initial?.Tasks ?? [];
         projects = initial?.Projects ?? [];
         taskSections = initial?.Sections?.ToDictionary(section => section.Id) ?? [];
@@ -231,6 +250,8 @@ internal sealed class AppState
     {
         taskRequest?.Cancel();
         taskRequest = null;
+        completedRequest?.Cancel();
+        completedRequest = null;
         demo = enabled;
         ActionError = null;
         AccountsChanged?.Invoke();
@@ -289,10 +310,53 @@ internal sealed class AppState
         ? GetEntries(range, []).Concat(Tasks.Where(task => !InRange(task, range)))
         : events.Where(IsVisible).Concat(Tasks);
 
+    public IEnumerable<Entry> CompletedTasks(DayRange range)
+    {
+        if (!Preferences.ShowCompletedTasks) return [];
+        if (demo)
+            return Agenda.Demo(range, DateTime.Today).Where(item => !demoEdits.ContainsKey(item.Id))
+                .Concat(demoEdits.Values).Where(item => demoCompleted.Contains(item.Id) && VisibleInRange(item))
+                .Select(item => item with { Completed = true });
+
+        var open = tasks.Select(CompletionHistory.Key).ToHashSet();
+        var names = projects.ToDictionary(project => project.Id, project => project.Name);
+        return remoteCompleted.Concat(completionHistory.Entries).DistinctBy(CompletionHistory.Key)
+            .Where(item => !open.Contains(CompletionHistory.Key(item)) && VisibleInRange(item))
+            .Select(item => item.GroupId is { } id && names.TryGetValue(id, out var name) ? item with { Source = name } : item);
+
+        bool VisibleInRange(Entry item) => IsVisible(item) && (InRange(item, range) ||
+            item.Deadline is { } deadline && deadline.Date >= range.Start && deadline.Date < range.End);
+    }
+
+    public async Task LoadCompletedAsync(DayRange range)
+    {
+        completedRequest?.Cancel();
+        completedRequest = null;
+        if (!Preferences.ShowCompletedTasks || demo || todoist is not { } current) return;
+        using var request = new CancellationTokenSource();
+        completedRequest = request;
+        try
+        {
+            var completed = await current.LoadCompletedAsync(range, projects, request.Token);
+            if (request.IsCancellationRequested) return;
+            remoteCompleted = completed;
+        }
+        catch (Exception)
+        {
+            // Locally confirmed completions remain available when Todoist history cannot be loaded.
+            return;
+        }
+        finally
+        {
+            if (completedRequest == request) completedRequest = null;
+        }
+        Changed?.Invoke();
+    }
+
     public static bool InRange(Entry entry, DayRange range) => entry.Start is { } start && start < range.End &&
         (start >= range.Start || entry.End is { } end && end > range.Start);
 
-    public bool CanEdit(Entry item) => item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
+    public bool CanEdit(Entry item) => !item.Completed && item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
 
     public string ItemSource(Entry item)
     {
@@ -492,7 +556,7 @@ internal sealed class AppState
 
     public async Task CompleteAsync(Entry item)
     {
-        if (!item.IsTask || IsPending(item) || !pending.Add(item.Id)) return;
+        if (!item.IsTask || item.Completed || IsPending(item) || !pending.Add(item.Id)) return;
         ActionError = null;
         Changed?.Invoke();
         var current = todoist;
@@ -502,18 +566,29 @@ internal sealed class AppState
             else if (current is not null)
             {
                 await current.CompleteAsync(item.Id, CancellationToken.None);
-                if (current != todoist) return;
+                if (current != todoist || demo) return;
                 taskRequest?.Cancel();
+                completedRequest?.Cancel();
                 HashSet<string> closed = [item.Id];
-                bool found;
-                do
+                if (!item.Recurring)
                 {
-                    found = false;
-                    foreach (var task in tasks)
-                        if (task.ParentId is { } parent && closed.Contains(parent))
-                            found |= closed.Add(task.Id);
-                } while (found);
+                    bool found;
+                    do
+                    {
+                        found = false;
+                        foreach (var task in tasks)
+                            if (task.ParentId is { } parent && closed.Contains(parent))
+                                found |= closed.Add(task.Id);
+                    } while (found);
+                }
+                var newlyCompleted = tasks.Where(task => task.Id != item.Id && closed.Contains(task.Id)).Prepend(item).ToArray();
+                remoteCompleted.RemoveAll(task => closed.Contains(task.Id) && !task.Recurring);
                 tasks.RemoveAll(x => closed.Contains(x.Id));
+                try { completionHistory.Add(newlyCompleted); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    ActionError = "Úkol je dokončený. Místní historii se nepodařilo uložit.";
+                }
                 await ReloadTasksAsync();
             }
         }

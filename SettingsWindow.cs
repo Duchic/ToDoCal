@@ -268,6 +268,27 @@ internal sealed class SettingsWindow : Window
             Wrap("Použije se při přetažení úkolu bez vlastní délky na časovou osu.", 13, Muted),
             minutes, save, feedback));
 
+        const string completedLabel = "Zobrazovat dokončené úkoly v kalendáři";
+        var completed = new CheckBox { Content = Text(completedLabel, 14), IsChecked = state.Preferences.ShowCompletedTasks };
+        AutomationProperties.SetName(completed, completedLabel);
+        var completedError = Wrap("Nastavení dokončených úkolů se nepodařilo uložit.", 13, Danger);
+        completedError.Visibility = Visibility.Collapsed;
+        completedError.Margin = new(0, 7, 0, 0);
+        completed.Click += (_, _) =>
+        {
+            try
+            {
+                state.SetCompletedVisibility(completed.IsChecked == true);
+                completedError.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                completed.IsChecked = state.Preferences.ShowCompletedTasks;
+                completedError.Visibility = Visibility.Visible;
+            }
+        };
+        AddCard(Stack(completed, completedError));
+
         void Save()
         {
             if (!int.TryParse(minutes.Text, out var value) || !UserSettings.ValidTaskDuration(value))

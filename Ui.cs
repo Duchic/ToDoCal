@@ -23,7 +23,7 @@ internal static class Ui
         TodayTimeline = nameof(TodayTimeline), WeekendFill = nameof(WeekendFill),
         OutsideMonth = nameof(OutsideMonth), CalendarCard = nameof(CalendarCard),
         CalendarText = nameof(CalendarText), CalendarList = nameof(CalendarList), TaskList = nameof(TaskList),
-        DeadlineFill = nameof(DeadlineFill), FocusOutline = nameof(FocusOutline),
+        DeadlineFill = nameof(DeadlineFill), CompletedFill = nameof(CompletedFill), FocusOutline = nameof(FocusOutline),
         Dark = nameof(Dark), DarkPanel = nameof(DarkPanel), DarkLine = nameof(DarkLine),
         LightText = "#F6F4FF", LightSecondary = nameof(LightSecondary);
 
@@ -58,6 +58,7 @@ internal static class Ui
         [CalendarList] = ("#F4F0FC", "#312942"),
         [TaskList] = ("#FAF9FC", "#292837"),
         [DeadlineFill] = ("#FBEAF0", "#442739"),
+        [CompletedFill] = ("#F3F4F7", "#32343F"),
         [FocusOutline] = ("#6B55D7", "#BEAEFF"),
         [Dark] = ("#232334", "#232334"),
         [DarkPanel] = ("#2D2C40", "#2D2C40"),
@@ -310,8 +311,18 @@ internal static class Ui
         return Accent;
     }
 
-    public static Button Check(Entry task, AppState state, bool dark = false)
+    public static FrameworkElement Check(Entry task, AppState state, bool dark = false)
     {
+        if (task.Completed)
+        {
+            var tick = Text("✓", 12, Muted, true);
+            tick.TextAlignment = TextAlignment.Center;
+            var status = Box(tick, CompletedFill, 5, stroke: Line);
+            status.Width = status.Height = 20;
+            status.VerticalAlignment = VerticalAlignment.Center;
+            AutomationProperties.SetName(status, $"Dokončeno: {task.Title}");
+            return status;
+        }
         var tone = Priority(task.Priority);
         var busy = state.IsPending(task);
         var check = Button(busy ? "…" : "", () => _ = state.CompleteAsync(task),
@@ -327,6 +338,7 @@ internal static class Ui
     {
         item.Title, $"{Agenda.Time(item, day)} · {source ?? item.Source}", item.Location,
         item.IsTask ? $"Priorita P{5 - item.Priority}" : null,
+        item.Completed ? "Dokončeno" : null,
         item.Deadline is { } date ? $"Dokončit do {Agenda.Date(date, "d. M. yyyy")}" : null,
         LabelsText(item)
     }.WhereNotEmpty());
@@ -356,6 +368,7 @@ internal static class Ui
         meta.Margin = new(0, 8, 0, 12);
         var panel = Stack(title, meta);
         if (item.Location is { Length: > 0 } location) panel.Children.Add(Wrap(location, 14));
+        if (item.Completed) panel.Children.Add(Text("✓ Dokončeno", 13, Muted, true));
         if (item.IsTask) panel.Children.Add(Text($"Priorita P{5 - item.Priority}", 13, Priority(item.Priority).Text, true));
         if (LabelsText(item) is { } labels) panel.Children.Add(Wrap(labels, 13, Muted));
         if (item.Deadline is { } deadline) panel.Children.Add(Text($"Dokončit do {Agenda.Date(deadline, "d. M. yyyy")}", 13, Muted));
@@ -375,7 +388,7 @@ internal static class Ui
             var open = Button(item.IsTask ? "Otevřít v Todoistu" : "Otevřít v Kalendáři", () => OpenLink(owner, url));
             buttons.Children.Add(open);
         }
-        if (item.IsTask)
+        if (item.IsTask && !item.Completed)
             buttons.Children.Add(Button("Dokončit", () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
         buttons.Children.Add(Button("Zavřít", details.Close, Backdrop));
         panel.Children.Add(buttons);

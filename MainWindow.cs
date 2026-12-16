@@ -85,6 +85,7 @@ internal sealed class MainWindow : Window
         frame.VerticalContentAlignment = VerticalAlignment.Stretch;
         state.Changed += () => { if (IsVisible) Render(); };
         state.AccountsChanged += async () => await RefreshAsync();
+        state.CompletedVisibilityChanged += async () => await state.LoadCompletedAsync(CurrentRange);
         state.CalendarChanged += async () => await RefreshAsync();
         state.WorkHoursChanged += () =>
         {
@@ -135,7 +136,11 @@ internal sealed class MainWindow : Window
         Render();
     }
 
-    public Task RefreshAsync() => feed.LoadAsync(CurrentRange);
+    public Task RefreshAsync()
+    {
+        var range = CurrentRange;
+        return Task.WhenAll(feed.LoadAsync(range), state.LoadCompletedAsync(range));
+    }
 
     public void OnMidnight(DateTime previous)
     {
@@ -247,11 +252,13 @@ internal sealed class MainWindow : Window
         clockLine = null;
         var range = CurrentRange;
         renderedRange = range;
-        var items = state.GetEntries(range, feed.Events).ToArray();
-        var deadlines = state.Tasks.Where(task => task.Deadline is { } date && date.Date >= range.Start && date.Date < range.End)
+        var openItems = state.GetEntries(range, feed.Events).ToArray();
+        var completed = state.CompletedTasks(range).ToArray();
+        var items = openItems.Concat(completed.Where(item => AppState.InRange(item, range))).ToArray();
+        var deadlines = state.Tasks.Concat(completed).Where(task => task.Deadline is { } date && date.Date >= range.Start && date.Date < range.End)
             .OrderByDescending(task => task.Priority).ThenBy(task => task.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToLookup(task => task.Deadline!.Value.Date);
-        var planning = PlanningTasks(items);
+        var planning = PlanningTasks(openItems);
         var shell = Columns(new GridLength(204), Fill);
         Put(shell, Sidebar(), 0);
 
@@ -506,7 +513,9 @@ internal sealed class MainWindow : Window
     {
         var errors = new[] { state.ActionError, feed.Error, state.TodoistError, state.StorageError, zoomError }
             .OfType<string>().ToArray();
-        var count = $"{items.Count(x => !x.IsTask)} událostí · {items.Count(x => x.IsTask)} úkolů";
+        var count = $"{items.Count(x => !x.IsTask)} událostí · {items.Count(x => x.IsTask && !x.Completed)} úkolů";
+        var completed = items.Count(x => x.Completed);
+        if (completed > 0) count += $" · {completed} hotových";
         var grid = Columns(Fill, GridLength.Auto);
         grid.Margin = new(21, 5, 21, 7);
         var status = errors.Length > 0 ? string.Join("  •  ", errors)
@@ -728,7 +737,7 @@ internal sealed class MainWindow : Window
 
     private void OpenItem(Entry item, DateTime day, Window owner)
     {
-        Action? edit = item.Editable && !state.IsPending(item) ? () => _ = EditAsync(item.IsTask, owner, item) : null;
+        Action? edit = !item.Completed && item.Editable && !state.IsPending(item) ? () => _ = EditAsync(item.IsTask, owner, item) : null;
         Details(owner, item, day, state, edit);
     }
 
@@ -1009,18 +1018,19 @@ internal sealed class MainWindow : Window
     private FrameworkElement DeadlineRow(Entry item, DateTime day)
     {
         var description = $"Dokončit do {Agenda.Date(day, "d. M. yyyy")} · {item.Title} · {item.Source}";
-        var mark = Button(item.Title,
-            () => OpenItem(item, item.Start?.Date ?? day, this), DeadlineFill, Danger, description, 23, new(5, 0, 5, 0), 11);
+        var foreground = item.Completed ? Muted : Danger;
+        var mark = Button(item.Title, () => OpenItem(item, item.Start?.Date ?? day, this),
+            item.Completed ? CompletedFill : DeadlineFill, foreground, description, 23, new(5, 0, 5, 0), 11);
         var label = Columns(GridLength.Auto, Fill);
-        var flag = Text("\uE7C1", 11, Danger);
+        var flag = Text(item.Completed ? "\uE73E" : "\uE7C1", 11, foreground);
         flag.FontFamily = new FontFamily("Segoe MDL2 Assets");
         flag.Margin = new(0, 0, 4, 0);
         Put(label, flag, 0);
-        Put(label, Text(item.Title, 11, Danger, true), 1);
+        Put(label, Text(item.Title, 11, foreground, true), 1);
         mark.Content = label;
         mark.Margin = new(3, 2, 3, 1);
         mark.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        entryActions.Attach(mark, item);
+        if (!item.Completed) entryActions.Attach(mark, item);
         return mark;
     }
 
@@ -1254,11 +1264,12 @@ internal sealed class MainWindow : Window
             check.Margin = new(0, 0, 4, 0);
             Put(grid, check, 0);
         }
-        var color = item.IsTask ? Priority(item.Priority).Text : CalendarText;
+        var color = item.Completed ? Muted : item.IsTask ? Priority(item.Priority).Text : CalendarText;
+        var title = item.Completed && bodyHeight < 16 ? "✓ " + item.Title : item.Title;
         var source = state.ItemSource(item);
         var time = Agenda.Time(item, day);
         var meta = item.IsTask ? $"{source} · {time}" : $"{time} · {source}";
-        var detail = Button(item.Title, () => OpenItem(item, day, this), "#00FFFFFF", color,
+        var detail = Button(title, () => OpenItem(item, day, this), "#00FFFFFF", color,
             ItemDetails(item, day, source), bodyHeight, new Thickness(0), bodyHeight < 16 ? 10 : 12);
         detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         if (bodyHeight >= 29)
@@ -1270,8 +1281,9 @@ internal sealed class MainWindow : Window
         }
         Put(grid, detail, 1);
         var content = new DockPanel();
-        var card = Box(content, item.IsTask ? Priority(item.Priority).Fill : CalendarCard, 4, new(4, 0, 4, 0),
-            item.IsTask ? Priority(item.Priority).Text : EventColor(item));
+        var fill = item.Completed ? CompletedFill : item.IsTask ? Priority(item.Priority).Fill : CalendarCard;
+        var border = item.Completed ? Line : item.IsTask ? Priority(item.Priority).Text : EventColor(item);
+        var card = Box(content, fill, 4, new(4, 0, 4, 0), border);
         card.BorderThickness = new(3, 0, 0, 0);
         card.Height = height;
         card.ClipToBounds = true;
@@ -1284,7 +1296,7 @@ internal sealed class MainWindow : Window
         }
         content.Children.Add(grid);
         EnableDrag(detail, card, item, day);
-        entryActions.Attach(card, item);
+        if (!item.Completed) entryActions.Attach(card, item);
         return card;
     }
 
@@ -1390,7 +1402,8 @@ internal sealed class MainWindow : Window
 
     private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, bool showSchedule = false, CheckBox? selection = null)
     {
-        var bg = item.IsTask ? TaskList : CalendarList;
+        var bg = item.Completed ? CompletedFill : item.IsTask ? TaskList : CalendarList;
+        var foreground = item.Completed ? Muted : Ink;
         var row = Columns(GridLength.Auto, Fill);
         if (selection is not null) Put(row, selection, 0);
         else if (item.IsTask)
@@ -1419,10 +1432,10 @@ internal sealed class MainWindow : Window
         {
             if (selection is null) OpenItem(item, day, this);
             else selection.IsChecked = selection.IsChecked != true;
-        }, bg, Ink,
+        }, bg, foreground,
             hint, compact ? 31 : 26, new(2, 0, 2, 0), 11);
         if (compact)
-            open.Content = Stack(Text(time + item.Title, 11, Ink, true),
+            open.Content = Stack(Text(time + item.Title, 11, foreground, true),
                 Text(schedule is null ? item.Source : $"{schedule} · {item.Source}", 10, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
         Put(row, open, 1);
@@ -1430,7 +1443,7 @@ internal sealed class MainWindow : Window
         box.Margin = new(3, 2, 3, 1);
         if (selection is null) EnableDrag(open, box, item, day);
         else open.IsEnabled = selection.IsEnabled;
-        entryActions.Attach(box, item);
+        if (!item.Completed) entryActions.Attach(box, item);
         return box;
     }
 

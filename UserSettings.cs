@@ -11,7 +11,8 @@ internal enum ThemeAccent { Purple, Blue, Teal, Green, Orange, Rose }
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
     bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes,
-    int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple)
+    int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple,
+    bool ShowCompletedTasks = true)
 {
     public const int DefaultZoom = 100;
     public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];

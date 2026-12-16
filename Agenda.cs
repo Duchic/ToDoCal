@@ -34,7 +34,7 @@ internal sealed record Entry(
     string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
-    DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null)
+    DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&

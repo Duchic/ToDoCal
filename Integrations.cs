@@ -95,14 +95,17 @@ internal sealed class Todoist(string token, HttpClient? http = null)
     private const string BaseUrl = "https://api.todoist.com/api/v1/";
     private readonly HttpClient client = http ?? Api.Http;
 
-    private async Task ForEachAsync(string resource, Action<JsonElement> consume, CancellationToken cancel)
+    private async Task ForEachAsync(string resource, Action<JsonElement> consume, CancellationToken cancel,
+        Dictionary<string, string>? filters = null, string collection = "results")
     {
+        var query = filters is null ? new Dictionary<string, string>() : new(filters);
+        query.TryAdd("limit", "200");
         string? cursor = null;
         do
         {
-            var query = cursor is null ? "limit=200" : $"limit=200&cursor={Uri.EscapeDataString(cursor)}";
-            using var page = await Api.GetAsync(client, BaseUrl + resource + "?" + query, token, "Todoist", cancel);
-            foreach (var item in page.RootElement.GetProperty("results").EnumerateArray()) consume(item);
+            if (cursor is not null) query["cursor"] = cursor;
+            using var page = await Api.GetAsync(client, BaseUrl + resource + "?" + Api.Query(query), token, "Todoist", cancel);
+            foreach (var item in page.RootElement.GetProperty(collection).EnumerateArray()) consume(item);
             cursor = page.RootElement.Field("next_cursor");
         } while (!string.IsNullOrEmpty(cursor));
     }
@@ -119,42 +122,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         Dictionary<string, Entry> tasks = [];
         await ForEachAsync("tasks", item =>
         {
-            if (item.Field("id") is not { } id) return;
-            var title = item.Field("content") ?? "Úkol";
-            var groupId = item.Field("project_id") ?? "";
-            var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
-            var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
-            var deadline = item.TryGetProperty("deadline", out var deadlineObject) ? deadlineObject.Field("date") : null;
-            DateTime? start = due is null ? null : Api.ParseDate(due);
-            var allDay = due?.Length == 10;
-            DateTime? end = null;
-            TimeSpan? durationWithoutTime = null;
-            if (item.TryGetProperty("duration", out var duration) &&
-                duration.ValueKind == JsonValueKind.Object && duration.TryGetProperty("amount", out var amount) &&
-                amount.TryGetInt32(out var count) && count > 0)
-            {
-                var unit = duration.Field("unit");
-                TimeSpan? span = unit switch
-                {
-                    "minute" => TimeSpan.FromMinutes(count),
-                    "day" => TimeSpan.FromDays(count),
-                    _ => null
-                };
-                if (start is { } time && (!allDay || unit == "day")) end = time + span;
-                else durationWithoutTime = span;
-            }
-            var priority = item.TryGetProperty("priority", out var value) && value.TryGetInt32(out var number)
-                ? Math.Clamp(number, 1, 4) : 1;
-            var labels = item.TryGetProperty("labels", out var list) && list.ValueKind == JsonValueKind.Array
-                ? list.EnumerateArray().Where(label => label.ValueKind == JsonValueKind.String)
-                    .Select(label => label.GetString()!).Where(label => !string.IsNullOrWhiteSpace(label)).ToArray()
-                : null;
-            tasks[id] = new(id, title, source, start, end, allDay, priority,
-                Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
-                ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
-                Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
-                DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
-                SectionId: item.Field("section_id"), Labels: labels);
+            if (ReadTask(item, projects) is { } task) tasks[task.Id] = task;
         }, cancel);
 
         List<TodoistSection>? sections = null;
@@ -167,6 +135,71 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             }
         }
         return new(tasks.Values.ToList(), projects.Values.ToList(), sections);
+    }
+
+    public async Task<List<Entry>> LoadCompletedAsync(DayRange range, IReadOnlyList<AgendaGroup> projects, CancellationToken cancel)
+    {
+        var names = projects.ToDictionary(project => project.Id);
+        Dictionary<string, Entry> completed = [];
+        // Include neighboring due dates for overnight tasks and floating times. Stay below the API's six-week limit.
+        var end = range.End.AddDays(1);
+        for (var from = range.Start.AddDays(-1); from < end;)
+        {
+            var until = from.AddDays(Math.Min(40, (end - from).Days));
+            await ForEachAsync("tasks/completed/by_due_date", item =>
+            {
+                if (ReadTask(item, names) is { } task && !item.Flag("is_deleted") &&
+                    (AppState.InRange(task, range) || task.Deadline is { } date && date.Date >= range.Start && date.Date < range.End))
+                    completed[task.Id] = task with { Completed = true };
+            }, cancel, new()
+            {
+                ["since"] = new DateTimeOffset(from).UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["until"] = new DateTimeOffset(until).UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["limit"] = "50"
+            }, collection: "items");
+            from = until;
+        }
+        return completed.Values.ToList();
+    }
+
+    private static Entry? ReadTask(JsonElement item, IReadOnlyDictionary<string, AgendaGroup> projects)
+    {
+        if (item.Field("id") is not { } id) return null;
+        var title = item.Field("content") ?? "Úkol";
+        var groupId = item.Field("project_id") ?? "";
+        var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
+        var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
+        var deadline = item.TryGetProperty("deadline", out var deadlineObject) ? deadlineObject.Field("date") : null;
+        DateTime? start = due is null ? null : Api.ParseDate(due);
+        var allDay = due?.Length == 10;
+        DateTime? end = null;
+        TimeSpan? durationWithoutTime = null;
+        if (item.TryGetProperty("duration", out var duration) &&
+            duration.ValueKind == JsonValueKind.Object && duration.TryGetProperty("amount", out var amount) &&
+            amount.TryGetInt32(out var count) && count > 0)
+        {
+            var unit = duration.Field("unit");
+            TimeSpan? span = unit switch
+            {
+                "minute" => TimeSpan.FromMinutes(count),
+                "day" => TimeSpan.FromDays(count),
+                _ => null
+            };
+            if (start is { } time && (!allDay || unit == "day")) end = time + span;
+            else durationWithoutTime = span;
+        }
+        var priority = item.TryGetProperty("priority", out var value) && value.TryGetInt32(out var number)
+            ? Math.Clamp(number, 1, 4) : 1;
+        var labels = item.TryGetProperty("labels", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(label => label.ValueKind == JsonValueKind.String)
+                .Select(label => label.GetString()!).Where(label => !string.IsNullOrWhiteSpace(label)).ToArray()
+            : null;
+        return new(id, title, source, start, end, allDay, priority,
+            Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
+            ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
+            Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
+            DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
+            SectionId: item.Field("section_id"), Labels: labels);
     }
 
     public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
