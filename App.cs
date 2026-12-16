@@ -267,6 +267,10 @@ internal sealed class AppState
         return items.Where(IsVisible);
     }
 
+    public IEnumerable<Entry> SearchableEntries(DayRange range, IEnumerable<Entry> events) => demo
+        ? GetEntries(range, []).Concat(Tasks.Where(task => !InRange(task, range)))
+        : events.Where(IsVisible).Concat(Tasks);
+
     public static bool InRange(Entry entry, DayRange range) => entry.Start is { } start && start < range.End &&
         (start >= range.Start || entry.End is { } end && end > range.Start);
 

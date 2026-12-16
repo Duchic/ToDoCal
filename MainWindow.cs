@@ -91,6 +91,12 @@ internal sealed class MainWindow : Window
                 return;
             }
             if (dragging) return;
+            if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                OpenSearch();
+                return;
+            }
             if (e.Key == Key.Escape && planningOpen)
             {
                 TogglePlanning();
@@ -143,11 +149,21 @@ internal sealed class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    private void Navigate(DateTime date, AgendaView? mode = null)
+    private void OpenSearch()
+    {
+        var dialog = new SearchWindow(this, state, focusDate, feed.Events);
+        if (dialog.ShowDialog() != true || dialog.Result is not { } item) return;
+        if (dialog.GoToDay && item.Start is { } start)
+            Navigate(start, AgendaView.Day, item.AllDay ? null : start.TimeOfDay);
+        else
+            OpenItem(item, item.Start?.Date ?? focusDate, this);
+    }
+
+    private void Navigate(DateTime date, AgendaView? mode = null, TimeSpan? at = null)
     {
         focusDate = date.Date;
         view = mode ?? view;
-        desiredOffset = WorkStartOffset;
+        desiredOffset = at is { } time ? Math.Max(0, time.TotalHours - 0.5) * HourHeight : WorkStartOffset;
         _ = RefreshAsync();
     }
 
@@ -247,8 +263,17 @@ internal sealed class MainWindow : Window
         Put(branding, gear, 2);
         top.Children.Add(branding);
 
+        var search = Button("Hledat", OpenSearch, Surface, Ink, "Hledat (Ctrl+K)", stroke: Line);
+        search.Margin = new(0, 12, 0, 0);
+        search.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var searchLabel = Columns(Fill, GridLength.Auto);
+        Put(searchLabel, Text("Hledat", 13, Ink, true), 0);
+        Put(searchLabel, Text("Ctrl+K", 11, Muted), 1);
+        search.Content = searchLabel;
+        top.Children.Add(search);
+
         var monthly = Columns(Fill, GridLength.Auto, GridLength.Auto);
-        monthly.Margin = new(0, 34, 0, 8);
+        monthly.Margin = new(0, 16, 0, 8);
         Put(monthly, Text(Agenda.Capital(Agenda.Date(focusDate, "MMMM yyyy")), 13, Ink, true), 0);
         Put(monthly, Button("‹", () => Navigate(focusDate.AddMonths(-1)), SidebarFill, hint: "Předchozí měsíc",
             height: 24, padding: new(6, 0, 6, 0), size: 16), 1);

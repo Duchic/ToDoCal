@@ -261,7 +261,8 @@ internal static class Ui
         };
         ThemeTitleBar(details);
         var title = Wrap(item.Title, 23, Ink, true);
-        var meta = Wrap($"{Agenda.Date(day, "d. MMMM yyyy")} · {Agenda.Time(item, day)} · {item.Source}", 13, Muted);
+        var date = item.Start is null ? "" : Agenda.Date(day, "d. MMMM yyyy") + " · ";
+        var meta = Wrap($"{date}{Agenda.Time(item, day)} · {item.Source}", 13, Muted);
         meta.Margin = new(0, 8, 0, 12);
         var panel = Stack(title, meta);
         if (item.Location is { Length: > 0 } location) panel.Children.Add(Wrap(location, 14));
