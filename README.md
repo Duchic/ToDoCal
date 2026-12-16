@@ -26,6 +26,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Pravým kliknutím na položku ji přeplánujete na zítřek, za tři dny, na pondělí příštího týdne nebo na vybrané datum. Připadne-li volba **Za 3 dny** na víkend, použije se pondělí. Úkolům Todoistu můžete také měnit prioritu, nastavit samostatný termín dokončení a přesunout je do jiného projektu nebo sekce.
 - Termíny dokončení mají v kalendáři růžovou vlaječku. Na časové ose jsou v řádku **Dokončit do**, v měsíci přímo v příslušném dni. Vlaječka otevře detail úkolu.
 - Časovou osu přiblížíte tlačítky **−** a **+** nebo pomocí **Ctrl + kolečko myši** nad osou. Kliknutí na procenta vrátí měřítko na 100 %.
+- Větší karty Todoistu na časové ose ukazují projekt, sekci a štítky podle dostupného místa. Úplné údaje jsou v detailu a v nápovědě po najetí na kartu.
 - Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. V měsíci se zvýrazní cílový den a zůstane původní čas. Na časové ose náhled ukazuje cílové místo a čas zarovnaný na čtvrthodinu. U opakované položky se přesune konkrétní výskyt.
 - Délku úkolu s konkrétním časem změníte tažením za úchyt u spodního okraje v krocích po pěti minutách. Během tahu vidíte nový konec. Klávesou **Esc** změnu zrušíte.
 - Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.

@@ -53,7 +53,7 @@ internal sealed class EntryEditor : Window
         FontFamily = new FontFamily("Segoe UI");
         Language = XmlLanguage.GetLanguage("cs-CZ");
         Background = Brush(Backdrop);
-        ThemeTitleBar(this);
+        StyleWindow(this);
         var theme = state.Preferences.DarkMode ? "Dark" : "Light";
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {

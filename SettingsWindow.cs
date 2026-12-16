@@ -40,7 +40,7 @@ internal sealed class SettingsWindow : Window
         ShowInTaskbar = false;
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
-        ThemeTitleBar(this);
+        StyleWindow(this);
         root.Margin = new(20);
         Content = root;
         Closed += (_, _) => lifetime.Cancel();

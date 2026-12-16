@@ -9,6 +9,9 @@
     <ApplicationIcon>ToDoCal.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="ToDoCal.ApplicationIcon.ico" />
+  </ItemGroup>
   <ItemGroup Condition="'$(GoogleOAuthClientFile)' != ''">
     <EmbeddedResource Include="$(GoogleOAuthClientFile)" LogicalName="ToDoCal.GoogleOAuthClient.json" />
   </ItemGroup>

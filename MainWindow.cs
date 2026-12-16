@@ -78,7 +78,7 @@ internal sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
-        ThemeTitleBar(this);
+        StyleWindow(this);
         UseLayoutRounding = true;
         Content = frame;
         frame.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -1255,12 +1255,19 @@ internal sealed class MainWindow : Window
             Put(grid, check, 0);
         }
         var color = item.IsTask ? Priority(item.Priority).Text : CalendarText;
-        var meta = $"{Agenda.Time(item, day)} · {item.Source}";
+        var source = state.ItemSource(item);
+        var time = Agenda.Time(item, day);
+        var meta = item.IsTask ? $"{source} · {time}" : $"{time} · {source}";
         var detail = Button(item.Title, () => OpenItem(item, day, this), "#00FFFFFF", color,
-            ItemDetails(item, day), bodyHeight, new Thickness(0), bodyHeight < 16 ? 10 : 12);
-        detail.HorizontalContentAlignment = HorizontalAlignment.Left;
+            ItemDetails(item, day, source), bodyHeight, new Thickness(0), bodyHeight < 16 ? 10 : 12);
+        detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         if (bodyHeight >= 29)
-            detail.Content = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
+        {
+            var information = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
+            if (item.Labels is { Count: > 0 } labels && bodyHeight >= 44)
+                information.Children.Add(TimelineLabels(labels, bodyHeight));
+            detail.Content = information;
+        }
         Put(grid, detail, 1);
         var content = new DockPanel();
         var card = Box(content, item.IsTask ? Priority(item.Priority).Fill : CalendarCard, 4, new(4, 0, 4, 0),
@@ -1279,6 +1286,31 @@ internal sealed class MainWindow : Window
         EnableDrag(detail, card, item, day);
         entryActions.Attach(card, item);
         return card;
+    }
+
+    private static FrameworkElement TimelineLabels(IReadOnlyList<string> labels, double bodyHeight)
+    {
+        const double titleAndMetaHeight = 28;
+        const double labelRowHeight = 16;
+        var row = new WrapPanel
+        {
+            MaxHeight = Math.Floor((bodyHeight - titleAndMetaHeight) / labelRowHeight) * labelRowHeight,
+            ClipToBounds = true
+        };
+        foreach (var label in labels)
+        {
+            var chip = Box(Text(label, 10, Ink), Surface, 4, new(5, 0, 5, 0));
+            chip.Height = labelRowHeight - 2;
+            chip.Margin = new(0, 1, 4, 1);
+            row.Children.Add(chip);
+        }
+        row.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            foreach (FrameworkElement chip in row.Children)
+                chip.MaxWidth = Math.Max(0, e.NewSize.Width - chip.Margin.Right);
+        };
+        return row;
     }
 
     private static Thumb ResizeGrip(Entry item, double height, string color)

@@ -235,7 +235,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             Language = XmlLanguage.GetLanguage("cs-CZ"), Content = panel
         };
         dialog.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
-        ThemeTitleBar(dialog);
+        StyleWindow(dialog);
         return dialog;
     }
 

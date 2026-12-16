@@ -31,7 +31,8 @@ internal sealed class App : Application
         var main = new MainWindow(state);
         var mini = new TrayWindow(state, ActivateMain, OpenAccounts);
         main.TrayRequested += mini.Toggle;
-        using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
+        using var iconStream = AppIcon.Open();
+        using var icon = new System.Drawing.Icon(iconStream, Forms.SystemInformation.SmallIconSize);
         using var tray = new Forms.NotifyIcon { Icon = icon, Text = "ToDoCal · Denní přehled", Visible = true };
         using var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Denní přehled", null, (_, _) => mini.Toggle());
@@ -119,6 +120,7 @@ internal sealed class AppState
     private List<Entry> tasks = [];
     private List<AgendaGroup> calendars = [];
     private List<AgendaGroup> projects = [];
+    private Dictionary<string, TodoistSection> taskSections = [];
     private readonly HashSet<string> demoCompleted = [];
     private readonly Dictionary<string, Entry> demoEdits = [];
     private readonly HashSet<string> pending = [];
@@ -220,6 +222,7 @@ internal sealed class AppState
         todoist = token is null ? null : new(token);
         tasks = initial?.Tasks ?? [];
         projects = initial?.Projects ?? [];
+        taskSections = initial?.Sections?.ToDictionary(section => section.Id) ?? [];
         TodoistError = null;
         SetDemo(!HasGoogle && !HasTodoist);
     }
@@ -291,12 +294,20 @@ internal sealed class AppState
 
     public bool CanEdit(Entry item) => item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
 
+    public string ItemSource(Entry item)
+    {
+        if (!item.IsTask || item.SectionId is not { } id) return item.Source;
+        var section = demo ? Agenda.DemoSections.FirstOrDefault(value => value.Id == id) : taskSections.GetValueOrDefault(id);
+        return section is not null && section.ProjectId == item.GroupId ? $"{item.Source} › {section.Name}" : item.Source;
+    }
+
     public async Task<IReadOnlyList<TodoistSection>> TaskSectionsAsync(CancellationToken cancel)
     {
-        if (demo) return [new("atlas-plan", "Projekt Atlas", "Plán"), new("atlas-realizace", "Projekt Atlas", "Realizace")];
+        if (demo) return Agenda.DemoSections;
         var source = todoist ?? throw new InvalidOperationException("Připojte Todoist v nastavení.");
         var sections = await source.SectionsAsync(cancel);
         if (source != todoist || demo) throw new InvalidOperationException("Připojení k Todoistu se mezitím změnilo.");
+        taskSections = sections.ToDictionary(section => section.Id);
         return sections;
     }
 
@@ -461,6 +472,7 @@ internal sealed class AppState
             if (request.IsCancellationRequested) return;
             tasks = data.Tasks;
             projects = data.Projects;
+            if (data.Sections is { } sections) taskSections = sections.ToDictionary(section => section.Id);
             TodoistError = null;
         }
         catch (Exception ex) when (!request.IsCancellationRequested)

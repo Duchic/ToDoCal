@@ -165,8 +165,9 @@ internal static class Ui
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
-    public static void ThemeTitleBar(Window window)
+    public static void StyleWindow(Window window)
     {
+        window.Icon = AppIcon.Window;
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
         window.SourceInitialized += (_, _) => Apply();
         ThemeChanged += Apply;
@@ -322,12 +323,16 @@ internal static class Ui
         return check;
     }
 
-    public static string ItemDetails(Entry item, DateTime day) => string.Join("\n", new[]
+    public static string ItemDetails(Entry item, DateTime day, string? source = null) => string.Join("\n", new[]
     {
-        item.Title, $"{Agenda.Time(item, day)} · {item.Source}", item.Location,
+        item.Title, $"{Agenda.Time(item, day)} · {source ?? item.Source}", item.Location,
         item.IsTask ? $"Priorita P{5 - item.Priority}" : null,
-        item.Deadline is { } date ? $"Dokončit do {Agenda.Date(date, "d. M. yyyy")}" : null
+        item.Deadline is { } date ? $"Dokončit do {Agenda.Date(date, "d. M. yyyy")}" : null,
+        LabelsText(item)
     }.WhereNotEmpty());
+
+    private static string? LabelsText(Entry item) => item.Labels is { Count: > 0 } labels
+        ? $"Štítky · {string.Join(", ", labels)}" : null;
 
     private static IEnumerable<string> WhereNotEmpty(this IEnumerable<string?> lines)
     {
@@ -344,14 +349,15 @@ internal static class Ui
             SizeToContent = SizeToContent.Height, MaxHeight = 620, ResizeMode = ResizeMode.NoResize,
             FontFamily = new FontFamily("Segoe UI"), Background = Brush(Surface)
         };
-        ThemeTitleBar(details);
+        StyleWindow(details);
         var title = Wrap(item.Title, 23, Ink, true);
         var date = item.Start is null ? "" : Agenda.Date(day, "d. MMMM yyyy") + " · ";
-        var meta = Wrap($"{date}{Agenda.Time(item, day)} · {item.Source}", 13, Muted);
+        var meta = Wrap($"{date}{Agenda.Time(item, day)} · {state.ItemSource(item)}", 13, Muted);
         meta.Margin = new(0, 8, 0, 12);
         var panel = Stack(title, meta);
         if (item.Location is { Length: > 0 } location) panel.Children.Add(Wrap(location, 14));
         if (item.IsTask) panel.Children.Add(Text($"Priorita P{5 - item.Priority}", 13, Priority(item.Priority).Text, true));
+        if (LabelsText(item) is { } labels) panel.Children.Add(Wrap(labels, 13, Muted));
         if (item.Deadline is { } deadline) panel.Children.Add(Text($"Dokončit do {Agenda.Date(deadline, "d. M. yyyy")}", 13, Muted));
         if (item.Notes is { Length: > 0 } notes)
         {

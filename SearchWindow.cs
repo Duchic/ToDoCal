@@ -49,7 +49,7 @@ internal sealed class SearchWindow : Window
         ShowInTaskbar = false;
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
-        ThemeTitleBar(this);
+        StyleWindow(this);
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent." +

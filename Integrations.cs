@@ -145,26 +145,40 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             }
             var priority = item.TryGetProperty("priority", out var value) && value.TryGetInt32(out var number)
                 ? Math.Clamp(number, 1, 4) : 1;
+            var labels = item.TryGetProperty("labels", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Where(label => label.ValueKind == JsonValueKind.String)
+                    .Select(label => label.GetString()!).Where(label => !string.IsNullOrWhiteSpace(label)).ToArray()
+                : null;
             tasks[id] = new(id, title, source, start, end, allDay, priority,
                 Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
                 ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
                 Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
                 DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
-                SectionId: item.Field("section_id"));
+                SectionId: item.Field("section_id"), Labels: labels);
         }, cancel);
-        return new(tasks.Values.ToList(), projects.Values.ToList());
+
+        List<TodoistSection>? sections = null;
+        if (tasks.Values.Any(item => item.SectionId is not null))
+        {
+            try { sections = await SectionsAsync(cancel); }
+            catch (Exception) when (!cancel.IsCancellationRequested)
+            {
+                // Keep the task list usable when section names are temporarily unavailable.
+            }
+        }
+        return new(tasks.Values.ToList(), projects.Values.ToList(), sections);
     }
 
     public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
     {
-        List<TodoistSection> sections = [];
+        Dictionary<string, TodoistSection> sections = [];
         await ForEachAsync("sections", item =>
         {
             if (!item.Flag("is_archived") && item.Field("id") is { } id &&
                 item.Field("project_id") is { } project && item.Field("name") is { } name)
-                sections.Add(new(id, project, name));
+                sections[id] = new(id, project, name);
         }, cancel);
-        return sections;
+        return sections.Values.ToList();
     }
 
     public async Task<string> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)

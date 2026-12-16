@@ -12,7 +12,7 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
     public override string ToString() => Name;
 }
 
-internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects);
+internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects, List<TodoistSection>? Sections = null);
 internal sealed record TodoistSection(string Id, string ProjectId, string Name);
 internal readonly record struct TimelineSlot(DateTime Start, DateTime? End = null);
 
@@ -34,7 +34,7 @@ internal sealed record Entry(
     string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
-    DateTime? Deadline = null, string? SectionId = null)
+    DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -64,6 +64,8 @@ internal static class Agenda
         [new("Práce", "Práce", Color: "#6554D9", Primary: true), new("Osobní", "Osobní", Color: "#168776")];
     public static IReadOnlyList<AgendaGroup> DemoProjects { get; } =
         [new("Práce", "Práce"), new("Osobní", "Osobní"), new("Projekt Atlas", "Projekt Atlas"), new("Domácnost", "Domácnost")];
+    public static IReadOnlyList<TodoistSection> DemoSections { get; } =
+        [new("atlas-plan", "Projekt Atlas", "Plán"), new("atlas-realizace", "Projekt Atlas", "Realizace")];
 
     public static DateTime DropTime(DateTime day, double position, double hourHeight)
     {
@@ -183,9 +185,11 @@ internal static class Agenda
             void Event(string name, string calendar, double hour, double length, string color, string? location = null) =>
                 items.Add(new(key + name, name, calendar, day.AddHours(hour), day.AddHours(hour + length),
                     Color: color, Location: location));
-            void Task(string name, string project, int priority, double? hour = null, double? length = null) =>
+            void Task(string name, string project, int priority, double? hour = null, double? length = null,
+                string? section = null, IReadOnlyList<string>? labels = null) =>
                 items.Add(new(key + name, name, project, day.AddHours(hour ?? 0),
-                    length is { } duration ? day.AddHours((hour ?? 0) + duration) : null, hour is null, priority));
+                    length is { } duration ? day.AddHours((hour ?? 0) + duration) : null, hour is null, priority,
+                    SectionId: section, Labels: labels));
 
             if (day == today || day.DayOfWeek == DayOfWeek.Tuesday)
             {
@@ -194,13 +198,13 @@ internal static class Agenda
                 Event("Běh v parku", "Osobní", 17, 1, "#168776");
                 Task("Zkontrolovat návrh rozpočtu", "Práce", 4);
                 Task("Objednat dárek", "Osobní", 2);
-                Task("Poslat podklady týmu", "Projekt Atlas", 3, 14, 0.75);
+                Task("Poslat podklady týmu", "Projekt Atlas", 3, 14, 0.75, "atlas-realizace", ["tým", "podklady"]);
             }
             else if (day == today.AddDays(1) || day.DayOfWeek == DayOfWeek.Wednesday)
             {
                 Event("Blok na soustředění", "Práce", 9.5, 1.5, "#6554D9");
                 Event("Oběd s Petrou", "Osobní", 12, 1, "#168776");
-                Task("Připravit agendu", "Projekt Atlas", 3, 15, 0.75);
+                Task("Připravit agendu", "Projekt Atlas", 3, 15, 0.75, "atlas-plan", ["schůzka", "příprava"]);
             }
             else if (day == today.AddDays(2) || day.DayOfWeek == DayOfWeek.Thursday)
             {
