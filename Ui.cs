@@ -27,7 +27,7 @@ internal static class Ui
         CalendarText = nameof(CalendarText), CalendarList = nameof(CalendarList), TaskList = nameof(TaskList),
         DeadlineFill = nameof(DeadlineFill), CompletedFill = nameof(CompletedFill), FocusOutline = nameof(FocusOutline),
         Dark = nameof(Dark), DarkPanel = nameof(DarkPanel), DarkLine = nameof(DarkLine),
-        LightText = "#F6F4FF", LightSecondary = nameof(LightSecondary);
+        LightText = nameof(LightText), LightSecondary = nameof(LightSecondary);
 
     public static IReadOnlyList<AccentOption> AccentOptions =>
     [
@@ -65,6 +65,7 @@ internal static class Ui
         [Dark] = ("#232334", "#232334"),
         [DarkPanel] = ("#2D2C40", "#2D2C40"),
         [DarkLine] = ("#414056", "#414056"),
+        [LightText] = ("#F6F4FF", "#F6F4FF"),
         [LightSecondary] = ("#C4C1D5", "#C4C1D5"),
         ["Priority1Text"] = ("#B62D4E", "#FFACC0"),
         ["Priority1Fill"] = ("#FADEE7", "#532B40"),
@@ -76,26 +77,61 @@ internal static class Ui
         ["Priority4Fill"] = ("#E9E8F0", "#424053")
     };
 
+    private static readonly Dictionary<string, Color> BlackPalette = new Dictionary<string, string>
+    {
+        [Ink] = "#F2F2F2",
+        [Muted] = "#B5B5B5",
+        [Soft] = "#202020",
+        [Surface] = "#000000",
+        [Backdrop] = "#0C0C0C",
+        [SidebarFill] = "#080808",
+        [Line] = "#2D2D2D",
+        [TodayFill] = "#171717",
+        [TodayTimeline] = "#080808",
+        [WeekendFill] = "#0F0F0F",
+        [OutsideMonth] = "#0D0D0D",
+        [CalendarCard] = "#191919",
+        [CalendarText] = "#EDEDED",
+        [CalendarList] = "#171717",
+        [TaskList] = "#141414",
+        [DeadlineFill] = "#2C151C",
+        [CompletedFill] = "#252525",
+        [Dark] = "#000000",
+        [DarkPanel] = "#171717",
+        [DarkLine] = "#333333",
+        [LightText] = "#F2F2F2",
+        [LightSecondary] = "#B5B5B5",
+        ["Priority1Fill"] = "#321C23",
+        ["Priority2Fill"] = "#302117",
+        ["Priority3Fill"] = "#182435",
+        ["Priority4Text"] = "#D4D4D4",
+        ["Priority4Fill"] = "#232323"
+    }.ToDictionary(pair => pair.Key, pair => ParseColor(pair.Value));
+
     private static readonly Dictionary<string, SolidColorBrush> LiteralBrushes = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, (SolidColorBrush Source, SolidColorBrush Brush)> ThemeBrushes = new();
     private static Dictionary<string, (Color Light, Color Dark)> palette = BuildPalette(ThemeAccent.Purple);
     private static ThemeAccent accentColor;
-    private static bool darkMode;
+    private static AppTheme themeMode;
     private static event Action? ThemeChanged;
 
-    public static void ApplyTheme(bool dark, ThemeAccent accent)
+    public static void ApplyTheme(AppTheme mode, ThemeAccent accent)
     {
-        if (darkMode == dark && accentColor == accent) return;
+        if (themeMode == mode && accentColor == accent) return;
         if (accentColor != accent) palette = BuildPalette(accent);
         accentColor = accent;
-        darkMode = dark;
+        themeMode = mode;
         foreach (var (role, brushes) in ThemeBrushes)
-        {
-            var colors = palette[role];
-            brushes.Source.Color = dark ? colors.Dark : colors.Light;
-        }
+            brushes.Source.Color = ThemeColor(role, palette[role]);
         ThemeChanged?.Invoke();
     }
+
+    private static Color ThemeColor(string role, (Color Light, Color Dark) colors) => themeMode switch
+    {
+        AppTheme.Light => colors.Light,
+        AppTheme.Black when BlackPalette.TryGetValue(role, out var neutral) => neutral,
+        _ => colors.Dark
+    };
 
     private static Dictionary<string, (Color Light, Color Dark)> BuildPalette(ThemeAccent accent)
     {
@@ -150,7 +186,7 @@ internal static class Ui
         if (ThemeBrushes.TryGetValue(value, out var themed)) return themed.Brush;
         if (palette.TryGetValue(value, out var colors))
         {
-            var source = new SolidColorBrush(darkMode ? colors.Dark : colors.Light);
+            var source = new SolidColorBrush(ThemeColor(value, colors));
             var brush = new SolidColorBrush(source.Color);
             // A bound brush stays live even when WPF seals a control template.
             BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty,
@@ -181,9 +217,10 @@ internal static class Ui
         {
             var handle = new WindowInteropHelper(window).Handle;
             if (handle == IntPtr.Zero) return;
-            Set(20, darkMode ? 1 : 0); // DWMWA_USE_IMMERSIVE_DARK_MODE
-            Set(35, darkMode ? ColorRef(Brush(Surface).Color) : -1); // DWMWA_CAPTION_COLOR
-            Set(36, darkMode ? ColorRef(Brush(Ink).Color) : -1); // DWMWA_TEXT_COLOR
+            var dark = themeMode != AppTheme.Light;
+            Set(20, dark ? 1 : 0); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            Set(35, dark ? ColorRef(ThemeColor(Surface, palette[Surface])) : -1); // DWMWA_CAPTION_COLOR
+            Set(36, dark ? ColorRef(ThemeColor(Ink, palette[Ink])) : -1); // DWMWA_TEXT_COLOR
             void Set(int attribute, int value) => DwmSetWindowAttribute(handle, attribute, ref value, sizeof(int));
         }
 

@@ -55,7 +55,7 @@ internal sealed class SearchWindow : Window
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent." +
-                (state.Preferences.DarkMode ? "Dark" : "Light") + ".xaml")
+                (state.Preferences.UsesDarkControls ? "Dark" : "Light") + ".xaml")
         });
 
         query = new TextBox

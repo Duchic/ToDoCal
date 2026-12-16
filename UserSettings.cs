@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ToDoCal;
 
 internal enum ThemeAccent { Purple, Blue, Teal, Green, Orange, Rose }
+internal enum AppTheme { Light, Dark, Black }
 internal sealed record SavedView(Guid Id, string Name, bool Demo, Dictionary<string, bool> VisibleGroups, bool ShowCompletedTasks);
 
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
@@ -14,8 +16,15 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes,
     int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple,
     bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null,
-    Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech)
+    Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech,
+    AppTheme? Theme = null)
 {
+    [JsonIgnore]
+    public AppTheme AppearanceMode => Theme ?? (DarkMode ? AppTheme.Dark : AppTheme.Light);
+
+    [JsonIgnore]
+    public bool UsesDarkControls => AppearanceMode != AppTheme.Light;
+
     public const int DefaultZoom = 100;
     public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];
     public const int DefaultWorkStart = 8 * 60;
@@ -41,6 +50,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
             if (!TimelineZoomLevels.Contains(settings.TimelineZoom))
                 settings = settings with { TimelineZoom = DefaultZoom };
             if (!Enum.IsDefined(settings.AccentColor)) settings = settings with { AccentColor = ThemeAccent.Purple };
+            if (settings.Theme is { } theme && !Enum.IsDefined(theme)) settings = settings with { Theme = null };
             if (!Enum.IsDefined(settings.Language)) settings = settings with { Language = AppLanguage.Czech };
             if (settings.SavedViews is { } views)
             {

@@ -138,6 +138,9 @@
   <data name="DarkTheme" xml:space="preserve">
     <value>Tmavý</value>
   </data>
+  <data name="BlackTheme" xml:space="preserve">
+    <value>Černý</value>
+  </data>
   <data name="DayMonthFormat" xml:space="preserve">
     <value>d. MMMM</value>
   </data>

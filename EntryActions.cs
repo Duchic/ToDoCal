@@ -31,7 +31,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
     public void OpenCreationMenu(DateTime day, Action<bool> create, TimelineSlot? slot = null, Action? dismiss = null)
     {
         var choices = new ContextMenu { PlacementTarget = owner, Placement = PlacementMode.MousePoint };
-        choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
+        choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.UsesDarkControls));
         var heading = Agenda.Date(day, Translate("ShortWeekdayDateFormat"));
         if (slot is { } time)
         {
@@ -48,7 +48,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
 
     private void Populate(Entry item)
     {
-        var useDark = dark || state.Preferences.DarkMode;
+        var useDark = dark || state.Preferences.UsesDarkControls;
         if (menuDark != useDark)
         {
             menu.Resources.MergedDictionaries.Clear();
@@ -171,7 +171,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         Action<AgendaGroup, string?> moveProject)
     {
         var choices = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-        choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
+        choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.UsesDarkControls));
         AddSchedule(choices, Translate("SelectedTasksCount", items.Length), DateTime.Today, reschedule);
         choices.Items.Add(new Separator());
         choices.Items.Add(Command(Translate("MoveToProjectOrSection"), () => PickDestination(items, moveProject), Glyph("\uE8B7", Accent)));
@@ -310,7 +310,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             ResizeMode = ResizeMode.NoResize, Background = Brush(Backdrop), FontFamily = new FontFamily("Segoe UI"),
             Content = panel
         };
-        dialog.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
+        dialog.Resources.MergedDictionaries.Add(Theme(state.Preferences.UsesDarkControls));
         StyleWindow(dialog);
         return dialog;
     }

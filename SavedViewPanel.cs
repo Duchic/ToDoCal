@@ -63,7 +63,7 @@ internal static class SavedViewPanel
         void OpenOptions(FrameworkElement anchor, SavedView view)
         {
             var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-            var theme = state.Preferences.DarkMode ? "Dark" : "Light";
+            var theme = state.Preferences.UsesDarkControls ? "Dark" : "Light";
             menu.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
                 Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")

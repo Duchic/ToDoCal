@@ -107,18 +107,30 @@ internal sealed class SettingsWindow : Window
         AddLanguage();
         var warning = Wrap("", 13, Danger);
         warning.Visibility = Visibility.Collapsed;
-        var light = Option(Translate("LightTheme"), !state.Preferences.DarkMode);
-        var dark = Option(Translate("DarkTheme"), state.Preferences.DarkMode);
+        var modes = new[]
+        {
+            (Mode: AppTheme.Light, Label: Translate("LightTheme")),
+            (Mode: AppTheme.Dark, Label: Translate("DarkTheme")),
+            (Mode: AppTheme.Black, Label: Translate("BlackTheme"))
+        };
+        var themeOptions = new List<(AppTheme Mode, RadioButton Button)>();
+        var choices = new List<(ThemeAccent Accent, Button Button, TextBlock Checkmark)>();
         var restoring = false;
-        var options = Row(light, dark);
+        var options = Row();
         options.Margin = new(0, 9, 0, 0);
+        foreach (var (mode, label) in modes)
+        {
+            var button = Option(label, state.Preferences.AppearanceMode == mode);
+            button.Checked += (_, _) => Select(mode, state.Preferences.AccentColor);
+            themeOptions.Add((mode, button));
+            options.Children.Add(button);
+        }
         AddCard(Stack(Text(Translate("ColourMode"), 16, Ink, true), options));
 
-        var choices = new List<(ThemeAccent Accent, Button Button, TextBlock Checkmark)>();
         var swatches = new UniformGrid { Columns = 3, Margin = new(0, 8, 0, 0) };
         foreach (var color in AccentOptions)
         {
-            var button = Button(color.Label, () => Select(state.Preferences.DarkMode, color.Id), Surface,
+            var button = Button(color.Label, () => Select(state.Preferences.AppearanceMode, color.Id), Surface,
                 height: 39, padding: new(8, 0, 8, 0), stroke: Line);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Margin = new(0, 0, 6, 6);
@@ -138,22 +150,20 @@ internal sealed class SettingsWindow : Window
         warning.Margin = new(0, 3, 0, 0);
         AddCard(Stack(Text(Translate("AccentColour"), 16, Ink, true), swatches, warning));
         RefreshSelection();
-        light.Checked += (_, _) => Select(false, state.Preferences.AccentColor);
-        dark.Checked += (_, _) => Select(true, state.Preferences.AccentColor);
 
-        void Select(bool darkMode, ThemeAccent accent)
+        void Select(AppTheme mode, ThemeAccent accent)
         {
             if (restoring) return;
             try
             {
-                state.SetAppearance(darkMode, accent);
+                state.SetAppearance(mode, accent);
                 warning.Visibility = Visibility.Collapsed;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 restoring = true;
-                light.IsChecked = !state.Preferences.DarkMode;
-                dark.IsChecked = state.Preferences.DarkMode;
+                foreach (var (theme, button) in themeOptions)
+                    button.IsChecked = state.Preferences.AppearanceMode == theme;
                 restoring = false;
                 warning.Text = Translate("SaveAppearanceFailed");
                 warning.Visibility = Visibility.Visible;
@@ -173,11 +183,16 @@ internal sealed class SettingsWindow : Window
             }
         }
 
-        static RadioButton Option(string label, bool selected) => new()
+        static RadioButton Option(string label, bool selected)
         {
-            Content = Text(label, 14), GroupName = "Appearance", IsChecked = selected,
-            Foreground = Brush(Ink), Padding = new(5, 0, 0, 0), Margin = new(0, 0, 18, 0)
-        };
+            var button = new RadioButton
+            {
+                Content = Text(label, 14), GroupName = "Appearance", IsChecked = selected,
+                Foreground = Brush(Ink), Padding = new(5, 0, 0, 0), Margin = new(0, 0, 18, 0)
+            };
+            AutomationProperties.SetName(button, label);
+            return button;
+        }
     }
 
     private void AddLanguage()

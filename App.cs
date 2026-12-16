@@ -175,7 +175,7 @@ internal sealed class AppState
         this.settingsPath = settingsPath ?? UserSettings.DefaultPath;
         Preferences = UserSettings.Load(this.settingsPath);
         UseLanguage(Preferences.Language);
-        Ui.ApplyTheme(Preferences.DarkMode, Preferences.AccentColor);
+        Ui.ApplyTheme(Preferences.AppearanceMode, Preferences.AccentColor);
         string? storedTodoist = null;
         try
         {
@@ -190,14 +190,15 @@ internal sealed class AppState
         demo = !HasGoogle && !HasTodoist;
     }
 
-    public void SetAppearance(bool darkMode, ThemeAccent accent)
+    public void SetAppearance(AppTheme mode, ThemeAccent accent)
     {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         if (!Enum.IsDefined(accent)) throw new ArgumentOutOfRangeException(nameof(accent));
-        if (Preferences.DarkMode == darkMode && Preferences.AccentColor == accent) return;
-        var updated = Preferences with { DarkMode = darkMode, AccentColor = accent };
+        if (Preferences.AppearanceMode == mode && Preferences.AccentColor == accent) return;
+        var updated = Preferences with { Theme = mode, DarkMode = mode != AppTheme.Light, AccentColor = accent };
         updated.Save(settingsPath);
         Preferences = updated;
-        Ui.ApplyTheme(darkMode, accent);
+        Ui.ApplyTheme(mode, accent);
     }
 
     public void SetLanguage(AppLanguage language)

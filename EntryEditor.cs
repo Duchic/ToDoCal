@@ -54,7 +54,7 @@ internal sealed class EntryEditor : Window
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
         StyleWindow(this);
-        var theme = state.Preferences.DarkMode ? "Dark" : "Light";
+        var theme = state.Preferences.UsesDarkControls ? "Dark" : "Light";
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")
