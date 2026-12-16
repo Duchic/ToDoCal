@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -42,12 +43,8 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             return;
         }
 
-        var today = DateTime.Today;
-        AddDate("Zítra", "1", today.AddDays(1));
-        AddDate("Za 3 dny", "3", Agenda.ThreeDayTarget(today));
-        AddDate("Příští týden", "Po", Agenda.WeekStart(today).AddDays(7));
-        menu.Items.Add(Command("Vybrat datum…", () => PickDate("Přeplánovat", item,
-            item.Start?.Date ?? today, Reschedule), Glyph("\uE787", Accent)));
+        AddSchedule(menu, item.Title, item.Start?.Date ?? DateTime.Today,
+            target => _ = state.MoveAsync(item, ScheduleFor(item, target)));
         if (!item.IsTask) return;
 
         menu.Items.Add(new Separator());
@@ -65,19 +62,39 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
 
         var deadline = new MenuItem { Header = "Termín dokončení", Icon = Glyph("\uE823", Accent) };
         deadline.Items.Add(Command(item.Deadline is null ? "Přidat termín…" : $"Změnit ({Agenda.Date(item.Deadline.Value, "d. M. yyyy")})…",
-            () => PickDate("Termín dokončení", item, item.Deadline ?? item.Start?.Date ?? today,
+            () => PickDate("Termín dokončení", item.Title, item.Deadline ?? item.Start?.Date ?? DateTime.Today,
                 date => _ = state.UpdateTaskAsync(item, item with { Deadline = date }))));
         if (item.Deadline is not null)
             deadline.Items.Add(Command("Odebrat termín dokončení", () => _ = state.UpdateTaskAsync(item, item with { Deadline = null })));
         menu.Items.Add(deadline);
-        menu.Items.Add(Command("Přesunout do projektu nebo sekce…", () => PickDestination(item), Glyph("\uE8B7", Accent)));
+        menu.Items.Add(Command("Přesunout do projektu nebo sekce…", () => PickDestination([item],
+            (project, section) => _ = state.MoveAsync(item, DestinationFor(item, project, section))), Glyph("\uE8B7", Accent)));
+    }
 
-        void Reschedule(DateTime target)
-        {
-            var draft = Agenda.Reschedule(item, item.Start?.Date ?? target, target, keepTime: true,
-                state.Preferences.TaskDurationMinutes);
-            _ = state.MoveAsync(item, draft);
-        }
+    public Entry ScheduleFor(Entry item, DateTime target) => Agenda.Reschedule(item, item.Start?.Date ?? target,
+        target, keepTime: true, state.Preferences.TaskDurationMinutes);
+
+    public static Entry DestinationFor(Entry item, AgendaGroup project, string? section) =>
+        item with { GroupId = project.Id, Source = project.Name, SectionId = section, ParentId = null };
+
+    public void OpenBatchMenu(Button anchor, Entry[] items, Action<DateTime> reschedule,
+        Action<AgendaGroup, string?> moveProject)
+    {
+        var choices = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
+        AddSchedule(choices, $"Vybrané úkoly ({items.Length})", DateTime.Today, reschedule);
+        choices.Items.Add(new Separator());
+        choices.Items.Add(Command("Přesunout do projektu nebo sekce…", () => PickDestination(items, moveProject), Glyph("\uE8B7", Accent)));
+        choices.IsOpen = true;
+    }
+
+    private void AddSchedule(ItemsControl choices, string description, DateTime initial, Action<DateTime> reschedule)
+    {
+        var today = DateTime.Today;
+        AddDate("Zítra", "1", today.AddDays(1));
+        AddDate("Za 3 dny", "3", Agenda.ThreeDayTarget(today));
+        AddDate("Příští týden", "Po", Agenda.WeekStart(today).AddDays(7));
+        choices.Items.Add(Command("Vybrat datum…", () => PickDate("Přeplánovat", description, initial, reschedule), Glyph("\uE787", Accent)));
 
         void AddDate(string name, string icon, DateTime target)
         {
@@ -85,7 +102,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             var badge = Box(Text(icon, 10, Accent, true), Soft, 4, new(3, 0, 3, 0));
             badge.MinWidth = 19;
             ((TextBlock)badge.Child).HorizontalAlignment = HorizontalAlignment.Center;
-            menu.Items.Add(Command(caption, () => Reschedule(target), badge));
+            choices.Items.Add(Command(caption, () => reschedule(target), badge));
         }
     }
 
@@ -96,9 +113,9 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         return command;
     }
 
-    private void PickDate(string title, Entry item, DateTime initial, Action<DateTime> apply)
+    private void PickDate(string title, string description, DateTime initial, Action<DateTime> apply)
     {
-        var dialog = CreateDialog(title, item, out var panel);
+        var dialog = CreateDialog(title, description, out var panel);
         var input = new DatePicker { SelectedDate = initial.Date, Margin = new(0, 5, 0, 0), MinHeight = 32 };
         AutomationProperties.SetName(input, title == "Přeplánovat" ? "Nové datum" : title);
         var error = Wrap("Zadejte platné datum.", 13, Danger);
@@ -116,14 +133,19 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         if (ShowDialog(dialog) && input.SelectedDate is { } date) apply(date.Date);
     }
 
-    private void PickDestination(Entry item)
+    private void PickDestination(IReadOnlyList<Entry> items, Action<AgendaGroup, string?> apply)
     {
-        var dialog = CreateDialog("Přesunout úkol", item, out var panel);
+        var first = items[0];
+        var single = items.Count == 1;
+        var currentProject = items.All(item => item.GroupId == first.GroupId) ? first.GroupId : null;
+        var currentSection = currentProject is not null && items.All(item => item.SectionId == first.SectionId) ? first.SectionId : null;
+        var dialog = CreateDialog(single ? "Přesunout úkol" : "Přesunout úkoly",
+            single ? first.Title : $"Vybrané úkoly ({items.Count})", out var panel);
         var project = Combo("Projekt");
         var section = Combo("Sekce");
         panel.Children.Add(Stack(Text("Projekt", 13, Ink, true), project));
         panel.Children.Add(Stack(Text("Sekce", 13, Ink, true), section));
-        if (item.ParentId is not null)
+        if (single && first.ParentId is not null)
             panel.Children.Add(Wrap("Po přesunu bude podúkol samostatným úkolem.", 12, Muted));
         var notice = Wrap("Načítám sekce…", 12, Muted);
         notice.Margin = new(0, 8, 0, 0);
@@ -141,7 +163,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         project.SelectionChanged += (_, _) => ShowSections();
         var projects = state.Projects.Where(group => group.Writable).OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         project.ItemsSource = projects;
-        project.SelectedItem = projects.FirstOrDefault(group => group.Id == item.GroupId) ?? projects.FirstOrDefault();
+        project.SelectedItem = projects.FirstOrDefault(group => group.Id == currentProject) ?? projects.FirstOrDefault();
         dialog.Loaded += async (_, _) =>
         {
             try
@@ -156,7 +178,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             {
                 notice.Text = "Sekce se nepodařilo načíst. " + Api.UserError(ex);
                 notice.Foreground = Brush(Danger);
-                if (item.GroupId is { } source && item.SectionId is { } current)
+                if (currentProject is { } source && currentSection is { } current)
                     available = [new(current, source, "Aktuální sekce")];
                 ShowSections();
                 move.IsEnabled = project.SelectedItem is AgendaGroup;
@@ -167,7 +189,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         if (ShowDialog(dialog) && project.SelectedItem is AgendaGroup target)
         {
             var sectionId = (section.SelectedItem as ComboBoxItem)?.Tag as string;
-            _ = state.MoveAsync(item, item with { GroupId = target.Id, Source = target.Name, SectionId = sectionId, ParentId = null });
+            apply(target, sectionId);
         }
 
         void ShowSections()
@@ -180,14 +202,14 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             {
                 var choice = new ComboBoxItem { Content = destination.Name, Tag = destination.Id };
                 section.Items.Add(choice);
-                if (destination.Id == item.SectionId) section.SelectedItem = choice;
+                if (destination.Id == currentSection) section.SelectedItem = choice;
             }
         }
     }
 
-    private Window CreateDialog(string title, Entry item, out StackPanel panel)
+    private Window CreateDialog(string title, string description, out StackPanel panel)
     {
-        var task = Wrap(item.Title, 20, Ink, true);
+        var task = Wrap(description, 20, Ink, true);
         task.Margin = new(0, 0, 0, 10);
         panel = Stack(task);
         panel.Margin = new(18);

@@ -122,6 +122,7 @@ internal sealed class AppState
     private readonly HashSet<string> demoCompleted = [];
     private readonly Dictionary<string, Entry> demoEdits = [];
     private readonly HashSet<string> pending = [];
+    private readonly HashSet<string> batchPending = [];
     private Todoist? todoist;
     private GoogleCalendar? google;
     private bool demo;
@@ -188,6 +189,19 @@ internal sealed class AppState
         var updated = Preferences with { TaskDurationMinutes = minutes };
         updated.Save(settingsPath);
         Preferences = updated;
+    }
+
+    public string? SetTimelineZoom(int percent)
+    {
+        if (percent == Preferences.TimelineZoom) return null;
+        var updated = Preferences with { TimelineZoom = percent };
+        try { updated.Save(settingsPath); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            return "Přiblížení se nepodařilo uložit.";
+        }
+        Preferences = updated;
+        return null;
     }
 
     public void SetGoogle(GoogleAccount? account)
@@ -285,11 +299,16 @@ internal sealed class AppState
         return sections;
     }
 
-    public async Task<string?> SaveAsync(Entry draft, Entry? original)
+    public Task<string?> SaveAsync(Entry draft, Entry? original) => SaveEntryAsync(draft, original, inBatch: false);
+
+    private async Task<string?> SaveEntryAsync(Entry draft, Entry? original, bool inBatch)
     {
-        if (!pending.Add(draft.Id)) return "Položka se právě ukládá.";
-        ActionError = null;
-        Changed?.Invoke();
+        if ((!inBatch && batchPending.Contains(draft.Id)) || !pending.Add(draft.Id)) return "Položka se právě ukládá.";
+        if (!inBatch)
+        {
+            ActionError = null;
+            Changed?.Invoke();
+        }
         try
         {
             if (draft.GroupId is not { Length: > 0 } || string.IsNullOrWhiteSpace(draft.Title))
@@ -314,7 +333,7 @@ internal sealed class AppState
                 tasks.RemoveAll(x => x.Id == id);
                 tasks.Add(draft with { Id = id, RemoteId = id, Version = null,
                     Url = "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id) });
-                await ReloadTasksAsync();
+                if (!inBatch) await ReloadTasksAsync();
             }
             else if (!draft.IsTask && Calendar is { } currentGoogle)
             {
@@ -333,7 +352,7 @@ internal sealed class AppState
         finally
         {
             pending.Remove(draft.Id);
-            Changed?.Invoke();
+            if (!inBatch) Changed?.Invoke();
         }
     }
 
@@ -355,7 +374,64 @@ internal sealed class AppState
         Changed?.Invoke();
     }
 
-    public bool IsPending(Entry item) => pending.Contains(item.Id);
+    public bool IsPending(Entry item) => pending.Contains(item.Id) || batchPending.Contains(item.Id);
+
+    public async Task<(HashSet<string> Moved, string? Error)> MoveTasksAsync(Entry[] selected,
+        Func<Entry, Entry> change, bool moveProject)
+    {
+        HashSet<string> moved = [];
+        if (batchPending.Count > 0) return (moved, "Hromadný přesun už probíhá.");
+        var source = todoist;
+        var useDemo = demo;
+        var originals = selected.ToDictionary(item => item.Id);
+        var parents = (demo ? demoEdits.Values.AsEnumerable() : tasks).ToDictionary(item => item.Id, item => item.ParentId);
+        var groups = selected.ToLookup(item => moveProject ? SelectedRoot(item) : item.Id);
+        string? failure = null;
+        batchPending.UnionWith(originals.Keys);
+        ActionError = null;
+        Changed?.Invoke();
+        try
+        {
+            foreach (var group in groups)
+            {
+                if (useDemo != demo || source != todoist)
+                {
+                    failure ??= "Účet Todoistu se mezitím změnil.";
+                    break;
+                }
+                var original = originals[group.Key];
+                var draft = change(original);
+                var error = draft == original ? null : await SaveEntryAsync(draft, original, inBatch: true);
+                if (useDemo != demo || source != todoist)
+                {
+                    failure ??= "Účet Todoistu se mezitím změnil.";
+                    break;
+                }
+                if (error is null) moved.UnionWith(group.Select(item => item.Id));
+                else failure ??= $"{original.Title} · {error}";
+            }
+            if (!demo && source == todoist) await ReloadTasksAsync();
+            return (moved, failure);
+        }
+        finally
+        {
+            batchPending.Clear();
+            Changed?.Invoke();
+        }
+
+        string SelectedRoot(Entry item)
+        {
+            var root = item.Id;
+            var parent = item.ParentId;
+            HashSet<string> visited = [root];
+            while (parent is not null && visited.Add(parent))
+            {
+                if (originals.ContainsKey(parent)) root = parent;
+                parent = parents.GetValueOrDefault(parent);
+            }
+            return root;
+        }
+    }
 
     private void UpdateSubtaskProjects(Entry moved)
     {
@@ -403,7 +479,7 @@ internal sealed class AppState
 
     public async Task CompleteAsync(Entry item)
     {
-        if (!item.IsTask || !pending.Add(item.Id)) return;
+        if (!item.IsTask || IsPending(item) || !pending.Add(item.Id)) return;
         ActionError = null;
         Changed?.Invoke();
         var current = todoist;

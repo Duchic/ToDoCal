@@ -22,6 +22,8 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
 - Pravým kliknutím na položku ji přeplánujete na zítřek, za tři dny, na pondělí příštího týdne nebo na vybrané datum. Připadne-li volba **Za 3 dny** na víkend, použije se pondělí. Úkolům Todoistu můžete také měnit prioritu, nastavit samostatný termín dokončení a přesunout je do jiného projektu nebo sekce.
+- Termíny dokončení mají v kalendáři růžovou vlaječku. Na časové ose jsou v řádku **Dokončit do**, v měsíci přímo v příslušném dni. Vlaječka otevře detail úkolu.
+- Časovou osu přiblížíte tlačítky **−** a **+** nebo pomocí **Ctrl + kolečko myši** nad osou. Kliknutí na procenta vrátí měřítko na 100 %.
 - Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. V měsíci se zvýrazní cílový den a zůstane původní čas. Na časové ose náhled ukazuje cílové místo a čas zarovnaný na čtvrthodinu. U opakované položky se přesune konkrétní výskyt.
 - Délku úkolu s konkrétním časem změníte tažením za úchyt u spodního okraje v krocích po pěti minutách. Během tahu vidíte nový konec. Klávesou **Esc** změnu zrušíte.
 - Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
@@ -29,6 +31,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - V přehledu u hodin přidáte položku do Todoistu pomocí **+ Úkol**. Vyberte projekt a případně datum. Tlačítko **Vybraný den** doplní datum z otevřeného přehledu. Úkol s prázdným termínem najdete v panelu **Plánování úkolů → Bez termínu**.
 - Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
 - Tlačítko **Plánování úkolů** pod hlavním přehledem vysune zprava panel se záložkami **Bez termínu**, **Bez času** a **Po termínu**. V záložce **Bez času** najdete dnešní a budoucí úkoly s termínem bez hodiny. Úkoly z dřívějších dnů jsou v záložce **Po termínu**. Přetažením na časovou osu nastavíte datum i čas, přetažením do měsíce změníte datum. Úkoly s datem bez času se v denním přehledu zobrazí nad časovou osou.
+- V plánovacím panelu klikněte na **Vybrat více**, označte úkoly a přes **Přesunout** vyberte společné datum nebo cílový projekt a sekci.
 - Zavřením hlavního okna zůstane aplikace u hodin. Úplně ji ukončíte pravým kliknutím na ikonu a volbou **Ukončit ToDoCal**.
 
 ## Připojení účtů

@@ -19,6 +19,7 @@ internal static class Ui
         TodayTimeline = nameof(TodayTimeline), WeekendFill = nameof(WeekendFill),
         OutsideMonth = nameof(OutsideMonth), CalendarCard = nameof(CalendarCard),
         CalendarText = nameof(CalendarText), CalendarList = nameof(CalendarList), TaskList = nameof(TaskList),
+        DeadlineFill = nameof(DeadlineFill),
         Dark = "#232334", DarkPanel = "#2D2C40", DarkLine = "#414056",
         LightText = "#F6F4FF", LightSecondary = "#C4C1D5";
 
@@ -42,6 +43,7 @@ internal static class Ui
         [CalendarText] = ("#36258A", "#E1D8FF"),
         [CalendarList] = ("#F4F0FC", "#312942"),
         [TaskList] = ("#FAF9FC", "#292837"),
+        [DeadlineFill] = ("#FBEAF0", "#442739"),
         ["Priority1Text"] = ("#B62D4E", "#FFACC0"),
         ["Priority1Fill"] = ("#FADEE7", "#532B40"),
         ["Priority2Text"] = ("#9C5419", "#F8C48E"),

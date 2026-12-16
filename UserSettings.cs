@@ -1,14 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace ToDoCal;
 
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
-    bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes)
+    bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes,
+    int TimelineZoom = UserSettings.DefaultZoom)
 {
+    public const int DefaultZoom = 100;
+    public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];
     public const int DefaultWorkStart = 8 * 60;
     public const int DefaultWorkEnd = 17 * 60;
     public const int DefaultTaskMinutes = 30;
@@ -29,6 +33,8 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
                 settings = settings with { WorkStartMinutes = DefaultWorkStart, WorkEndMinutes = DefaultWorkEnd };
             if (!ValidTaskDuration(settings.TaskDurationMinutes))
                 settings = settings with { TaskDurationMinutes = DefaultTaskMinutes };
+            if (!TimelineZoomLevels.Contains(settings.TimelineZoom))
+                settings = settings with { TimelineZoom = DefaultZoom };
             return settings;
         }
         catch (IOException) { return new(); }
