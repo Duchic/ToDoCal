@@ -10,6 +10,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal sealed record AccentOption(ThemeAccent Id, string Label, string LightFill, string DarkFill, string DarkText);
@@ -27,14 +29,14 @@ internal static class Ui
         Dark = nameof(Dark), DarkPanel = nameof(DarkPanel), DarkLine = nameof(DarkLine),
         LightText = "#F6F4FF", LightSecondary = nameof(LightSecondary);
 
-    public static IReadOnlyList<AccentOption> AccentOptions { get; } =
+    public static IReadOnlyList<AccentOption> AccentOptions =>
     [
-        new(ThemeAccent.Purple, "Fialová", "#5B49C9", "#6950CB", "#BEAEFF"),
-        new(ThemeAccent.Blue, "Modrá", "#245DAA", "#2B66BB", "#9FCBFF"),
-        new(ThemeAccent.Teal, "Tyrkysová", "#126D65", "#10756B", "#8ADCD1"),
-        new(ThemeAccent.Green, "Zelená", "#3D692B", "#47722F", "#B2D895"),
-        new(ThemeAccent.Orange, "Oranžová", "#A0460F", "#A94A13", "#FFBF91"),
-        new(ThemeAccent.Rose, "Růžová", "#A73264", "#AB3B70", "#FFADD0")
+        new(ThemeAccent.Purple, Translate("Purple"), "#5B49C9", "#6950CB", "#BEAEFF"),
+        new(ThemeAccent.Blue, Translate("Blue"), "#245DAA", "#2B66BB", "#9FCBFF"),
+        new(ThemeAccent.Teal, Translate("Teal"), "#126D65", "#10756B", "#8ADCD1"),
+        new(ThemeAccent.Green, Translate("Green"), "#3D692B", "#47722F", "#B2D895"),
+        new(ThemeAccent.Orange, Translate("Orange"), "#A0460F", "#A94A13", "#FFBF91"),
+        new(ThemeAccent.Rose, Translate("Rose"), "#A73264", "#AB3B70", "#FFADD0")
     ];
 
     private static readonly Dictionary<string, (string Light, string Dark)> DefaultPalette = new()
@@ -168,6 +170,7 @@ internal static class Ui
 
     public static void StyleWindow(Window window)
     {
+        window.Language = WindowLanguage;
         window.Icon = AppIcon.Window;
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
         window.SourceInitialized += (_, _) => Apply();
@@ -320,14 +323,15 @@ internal static class Ui
             var status = Box(tick, CompletedFill, 5, stroke: Line);
             status.Width = status.Height = 20;
             status.VerticalAlignment = VerticalAlignment.Center;
-            AutomationProperties.SetName(status, $"Dokončeno: {task.Title}");
+            AutomationProperties.SetName(status, Translate("CompletedTask", task.Title));
             return status;
         }
         var tone = Priority(task.Priority);
         var busy = state.IsPending(task);
+        var action = task.BlockId is null ? Translate("Complete") : Translate("CompleteWholeTask");
         var check = Button(busy ? "…" : "", () => _ = state.CompleteAsync(task),
             dark ? tone.DarkFill : tone.Fill, dark ? LightText : tone.Text,
-            $"Dokončit: {task.Title} (P{5 - task.Priority})", 20, new Thickness(0), 13,
+            $"{action}: {task.Title} (P{5 - task.Priority})", 20, new Thickness(0), 13,
             dark ? "#C9B9D2" : tone.Text);
         check.Width = 20;
         check.IsEnabled = !busy;
@@ -337,14 +341,15 @@ internal static class Ui
     public static string ItemDetails(Entry item, DateTime day, string? source = null) => string.Join("\n", new[]
     {
         item.Title, $"{Agenda.Time(item, day)} · {source ?? item.Source}", item.Location,
-        item.IsTask ? $"Priorita P{5 - item.Priority}" : null,
-        item.Completed ? "Dokončeno" : null,
-        item.Deadline is { } date ? $"Dokončit do {Agenda.Date(date, "d. M. yyyy")}" : null,
+        item.BlockId is not null ? Translate("WorkBlock") : null,
+        item.IsTask ? Translate("TaskPriority", 5 - item.Priority) : null,
+        item.Completed ? Translate("Completed") : null,
+        item.Deadline is { } date ? Translate("DueBy", Agenda.Date(date, Translate("NumericDateFormat"))) : null,
         LabelsText(item)
     }.WhereNotEmpty());
 
     private static string? LabelsText(Entry item) => item.Labels is { Count: > 0 } labels
-        ? $"Štítky · {string.Join(", ", labels)}" : null;
+        ? Translate("Labels", string.Join(", ", labels)) : null;
 
     private static IEnumerable<string> WhereNotEmpty(this IEnumerable<string?> lines)
     {
@@ -352,26 +357,43 @@ internal static class Ui
             if (!string.IsNullOrWhiteSpace(line)) yield return line;
     }
 
-    public static void Details(Window owner, Entry item, DateTime day, AppState state, Action? edit = null)
+    public static void Details(Window owner, Entry item, DateTime day, AppState state, Action? edit = null, Action? addBlock = null)
     {
         var details = new Window
         {
-            Title = item.IsTask ? "Detail úkolu" : "Detail události", Owner = owner, ShowInTaskbar = false,
+            Title = item.IsTask ? Translate("TaskDetails") : Translate("EventDetails"), Owner = owner, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Width = 480,
             SizeToContent = SizeToContent.Height, MaxHeight = 620, ResizeMode = ResizeMode.NoResize,
             FontFamily = new FontFamily("Segoe UI"), Background = Brush(Surface)
         };
         StyleWindow(details);
         var title = Wrap(item.Title, 23, Ink, true);
-        var date = item.Start is null ? "" : Agenda.Date(day, "d. MMMM yyyy") + " · ";
+        var date = item.Start is null ? "" : Agenda.Date(day, Translate("LongDateFormat")) + " · ";
         var meta = Wrap($"{date}{Agenda.Time(item, day)} · {state.ItemSource(item)}", 13, Muted);
         meta.Margin = new(0, 8, 0, 12);
         var panel = Stack(title, meta);
         if (item.Location is { Length: > 0 } location) panel.Children.Add(Wrap(location, 14));
-        if (item.Completed) panel.Children.Add(Text("✓ Dokončeno", 13, Muted, true));
-        if (item.IsTask) panel.Children.Add(Text($"Priorita P{5 - item.Priority}", 13, Priority(item.Priority).Text, true));
+        if (item.Completed) panel.Children.Add(Text(Translate("CompletedWithTick"), 13, Muted, true));
+        if (item.IsTask) panel.Children.Add(Text(Translate("TaskPriority", 5 - item.Priority), 13, Priority(item.Priority).Text, true));
         if (LabelsText(item) is { } labels) panel.Children.Add(Wrap(labels, 13, Muted));
-        if (item.Deadline is { } deadline) panel.Children.Add(Text($"Dokončit do {Agenda.Date(deadline, "d. M. yyyy")}", 13, Muted));
+        if (item.Deadline is { } deadline) panel.Children.Add(Text(Translate("DueBy", Agenda.Date(deadline, Translate("NumericDateFormat"))), 13, Muted));
+        var blocks = state.WorkBlocksFor(item);
+        if (blocks.Count > 0)
+        {
+            var duration = TimeSpan.FromMinutes(blocks.Sum(block => (block.End - block.Start).TotalMinutes));
+            var hours = (int)duration.TotalHours;
+            var time = hours == 0 ? $"{duration.Minutes} min" : duration.Minutes == 0 ? $"{hours} h" : $"{hours} h {duration.Minutes} min";
+            var summary = Text(Translate("PlannedTime", time), 13, Muted, true);
+            summary.Margin = new(0, 8, 0, 0);
+            panel.Children.Add(summary);
+        }
+        if (addBlock is not null)
+        {
+            var add = Button(Translate("AddWorkBlock"), () => { details.Close(); addBlock(); }, Surface, Accent, stroke: Line);
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            add.Margin = new(0, 8, 0, 0);
+            panel.Children.Add(add);
+        }
         if (item.Notes is { Length: > 0 } notes)
         {
             var scroll = Scroll(Wrap(notes));
@@ -382,15 +404,15 @@ internal static class Ui
         var buttons = Row();
         buttons.Margin = new(0, 18, 0, 0);
         if (edit is not null)
-            buttons.Children.Add(Button("Upravit", () => { details.Close(); edit(); }, AccentFill, OnAccent));
+            buttons.Children.Add(Button(Translate("Edit"), () => { details.Close(); edit(); }, AccentFill, OnAccent));
         if (item.Url is { Length: > 0 } url)
         {
-            var open = Button(item.IsTask ? "Otevřít v Todoistu" : "Otevřít v Kalendáři", () => OpenLink(owner, url));
+            var open = Button(item.IsTask ? Translate("OpenInTodoist") : Translate("OpenInCalendar"), () => OpenLink(owner, url));
             buttons.Children.Add(open);
         }
         if (item.IsTask && !item.Completed)
-            buttons.Children.Add(Button("Dokončit", () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
-        buttons.Children.Add(Button("Zavřít", details.Close, Backdrop));
+            buttons.Children.Add(Button(Translate("Complete"), () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
+        buttons.Children.Add(Button(Translate("Close"), details.Close, Backdrop));
         panel.Children.Add(buttons);
         details.Content = Box(panel, padding: new(24));
         details.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) details.Close(); };
@@ -402,7 +424,7 @@ internal static class Ui
         try { Api.Open(url); }
         catch (System.ComponentModel.Win32Exception)
         {
-            MessageBox.Show(owner, "Odkaz se nepodařilo otevřít ve výchozím prohlížeči.", "ToDoCal");
+            MessageBox.Show(owner, Translate("OpenLinkFailed"), "ToDoCal");
         }
     }
 }

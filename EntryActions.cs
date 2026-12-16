@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -7,9 +8,10 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Markup;
 using System.Windows.Media;
 using static ToDoCal.Ui;
+
+using static ToDoCal.Localization;
 
 namespace ToDoCal;
 
@@ -30,7 +32,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
     {
         var choices = new ContextMenu { PlacementTarget = owner, Placement = PlacementMode.MousePoint };
         choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
-        var heading = Agenda.Date(day, "ddd d. M.");
+        var heading = Agenda.Date(day, Translate("ShortWeekdayDateFormat"));
         if (slot is { } time)
         {
             heading += " · " + Agenda.Date(time.Start, "HH:mm");
@@ -38,8 +40,8 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
                 heading += "–" + (end.Date == time.Start.Date ? Agenda.Date(end, "HH:mm") : "24:00");
         }
         choices.Items.Add(new MenuItem { Header = heading, IsEnabled = false });
-        choices.Items.Add(Command("Nová událost", () => create(false), Glyph("\uE787", Accent)));
-        choices.Items.Add(Command("Nový úkol", () => create(true), Glyph("\uE73E", Accent)));
+        choices.Items.Add(Command(Translate("NewEvent"), () => create(false), Glyph("\uE787", Accent)));
+        choices.Items.Add(Command(Translate("NewTask"), () => create(true), Glyph("\uE73E", Accent)));
         choices.Closed += (_, _) => dismiss?.Invoke();
         choices.IsOpen = true;
     }
@@ -57,36 +59,106 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         if (!state.CanEdit(item) || state.IsPending(item))
         {
             menu.Items.Add(new MenuItem { IsEnabled = false, Header = state.IsPending(item)
-                ? "Položka se ukládá…" : "Úpravy nejsou povolené" });
+                ? Translate("SavingItem") : Translate("EditingNotAvailable") });
             return;
         }
 
         AddSchedule(menu, item.Title, item.Start?.Date ?? DateTime.Today,
             target => _ = state.MoveAsync(item, ScheduleFor(item, target)));
-        if (!item.IsTask) return;
+        if (!item.IsTask || state.OriginalTask(item) is not { } task) return;
 
         menu.Items.Add(new Separator());
-        var priorities = new MenuItem { Header = "Priorita", Icon = Glyph("\uE7C1", Accent) };
+        if (state.CanPlanWorkBlocks(task))
+        {
+            var day = item.Start?.Date ?? DateTime.Today;
+            menu.Items.Add(Command(Translate("AddWorkBlockMenu"), () => EditWorkBlock(item, day, add: true), Glyph("\uE823", Accent)));
+            if (item.BlockId is not null)
+            {
+                menu.Items.Add(Command(Translate("EditWorkBlockTime"), () => EditWorkBlock(item, day, add: false)));
+                menu.Items.Add(Command(Translate("RemoveWorkBlock"), () => state.RemoveWorkBlock(item)));
+            }
+            menu.Items.Add(new Separator());
+        }
+        var priorities = new MenuItem { Header = Translate("Priority"), Icon = Glyph("\uE7C1", Accent) };
         foreach (var value in new[] { 4, 3, 2, 1 })
         {
-            var label = value switch { 4 => "P1 · Nejvyšší", 3 => "P2 · Vysoká", 2 => "P3 · Střední", _ => "P4 · Běžná" };
-            var choice = Command(label, () => _ = state.UpdateTaskAsync(item, item with { Priority = value }),
+            var label = value switch { 4 => Translate("PriorityHighest"), 3 => Translate("PriorityHigh"), 2 => Translate("PriorityMedium"), _ => Translate("PriorityNormal") };
+            var choice = Command(label, () => _ = state.UpdateTaskAsync(task, task with { Priority = value }),
                 Glyph("\uE7C1", Priority(value).Text));
             choice.IsCheckable = true;
-            choice.IsChecked = item.Priority == value;
+            choice.IsChecked = task.Priority == value;
             priorities.Items.Add(choice);
         }
         menu.Items.Add(priorities);
 
-        var deadline = new MenuItem { Header = "Termín dokončení", Icon = Glyph("\uE823", Accent) };
-        deadline.Items.Add(Command(item.Deadline is null ? "Přidat termín…" : $"Změnit ({Agenda.Date(item.Deadline.Value, "d. M. yyyy")})…",
-            () => PickDate("Termín dokončení", item.Title, item.Deadline ?? item.Start?.Date ?? DateTime.Today,
-                date => _ = state.UpdateTaskAsync(item, item with { Deadline = date }))));
-        if (item.Deadline is not null)
-            deadline.Items.Add(Command("Odebrat termín dokončení", () => _ = state.UpdateTaskAsync(item, item with { Deadline = null })));
+        var deadline = new MenuItem { Header = Translate("Deadline"), Icon = Glyph("\uE823", Accent) };
+        deadline.Items.Add(Command(task.Deadline is null ? Translate("AddDeadline") : Translate("ChangeDeadline", Agenda.Date(task.Deadline.Value, Translate("NumericDateFormat"))),
+            () => PickDate(Translate("Deadline"), task.Title, task.Deadline ?? item.Start?.Date ?? DateTime.Today,
+                date => _ = state.UpdateTaskAsync(task, task with { Deadline = date }))));
+        if (task.Deadline is not null)
+            deadline.Items.Add(Command(Translate("RemoveDeadline"), () => _ = state.UpdateTaskAsync(task, task with { Deadline = null })));
         menu.Items.Add(deadline);
-        menu.Items.Add(Command("Přesunout do projektu nebo sekce…", () => PickDestination([item],
-            (project, section) => _ = state.MoveAsync(item, DestinationFor(item, project, section))), Glyph("\uE8B7", Accent)));
+        menu.Items.Add(Command(Translate("MoveToProjectOrSection"), () => PickDestination([task],
+            (project, section) => _ = state.MoveAsync(task, DestinationFor(task, project, section))), Glyph("\uE8B7", Accent)));
+    }
+
+    public void EditWorkBlock(Entry item, DateTime day, bool add)
+    {
+        if (!state.CanPlanWorkBlocks(item)) return;
+        var title = add ? Translate("AddWorkBlock") : Translate("EditWorkBlock");
+        var dialog = CreateDialog(title, item.Title, out var panel);
+        var initial = item.Start is { } start && !item.AllDay ? add ? Agenda.TimelineEnd(item) : start :
+            day.Date.AddMinutes(state.Preferences.WorkStartMinutes);
+        var length = !add && item.Start is { } from && item.End is { } until ? (int)(until - from).TotalMinutes :
+            state.Preferences.TaskDurationMinutes;
+        var date = new DatePicker { SelectedDate = initial.Date, MinHeight = 32, FirstDayOfWeek = DayOfWeek.Monday };
+        var time = Input(Agenda.Date(initial, "HH:mm"));
+        var duration = Input(length.ToString(CultureInfo.InvariantCulture));
+        var hours = Columns(Fill, new GridLength(10), Fill);
+        hours.Margin = new(0, 8, 0, 0);
+        Put(hours, Field(Translate("Start"), time), 0);
+        Put(hours, Field(Translate("DurationMinutes"), duration), 2);
+        panel.Children.Add(Field(Translate("WorkBlockDate"), date));
+        panel.Children.Add(hours);
+        var error = Wrap("", 13, Danger);
+        error.Margin = new(0, 7, 0, 0);
+        error.Visibility = Visibility.Collapsed;
+        panel.Children.Add(error);
+        date.DateValidationError += (_, e) => { e.ThrowException = false; Report(Translate("EnterValidBlockDate")); };
+        AddButtons(dialog, panel, Translate("Save"), Save);
+        ShowDialog(dialog);
+
+        void Save()
+        {
+            if (date.SelectedDate is not { Year: >= 1900 and <= 9998 } selected)
+            { Report(Translate("EnterValidBlockDate")); return; }
+            if (!TimeOnly.TryParseExact(time.Text.Trim(), ["H:mm", "HH:mm"], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var clock))
+            { Report(Translate("EnterTimeExample")); return; }
+            if (!int.TryParse(duration.Text, out var minutes) || !UserSettings.ValidTaskDuration(minutes))
+            { Report(Translate("EnterValidWorkBlockDuration")); return; }
+            var begin = selected.Date.Add(clock.ToTimeSpan());
+            if (state.SaveWorkBlock(item, begin, begin.AddMinutes(minutes), add) is { } problem) Report(problem);
+            else dialog.DialogResult = true;
+        }
+
+        void Report(string message)
+        {
+            error.Text = message;
+            error.Visibility = Visibility.Visible;
+        }
+
+        static TextBox Input(string value) => new()
+        {
+            Text = value, MinHeight = 32, Padding = new(6, 4, 6, 4), Background = Brush(Surface),
+            Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
+        };
+
+        static StackPanel Field(string label, Control field)
+        {
+            AutomationProperties.SetName(field, label);
+            return Stack(Text(label, 12, Ink, true), field);
+        }
     }
 
     public Entry ScheduleFor(Entry item, DateTime target) => Agenda.Reschedule(item, item.Start?.Date ?? target,
@@ -100,23 +172,23 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
     {
         var choices = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
         choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
-        AddSchedule(choices, $"Vybrané úkoly ({items.Length})", DateTime.Today, reschedule);
+        AddSchedule(choices, Translate("SelectedTasksCount", items.Length), DateTime.Today, reschedule);
         choices.Items.Add(new Separator());
-        choices.Items.Add(Command("Přesunout do projektu nebo sekce…", () => PickDestination(items, moveProject), Glyph("\uE8B7", Accent)));
+        choices.Items.Add(Command(Translate("MoveToProjectOrSection"), () => PickDestination(items, moveProject), Glyph("\uE8B7", Accent)));
         choices.IsOpen = true;
     }
 
     private void AddSchedule(ItemsControl choices, string description, DateTime initial, Action<DateTime> reschedule)
     {
         var today = DateTime.Today;
-        AddDate("Zítra", "1", today.AddDays(1));
-        AddDate("Za 3 dny", "3", Agenda.ThreeDayTarget(today));
-        AddDate("Příští týden", "Po", Agenda.WeekStart(today).AddDays(7));
-        choices.Items.Add(Command("Vybrat datum…", () => PickDate("Přeplánovat", description, initial, reschedule), Glyph("\uE787", Accent)));
+        AddDate(Translate("Tomorrow"), "1", today.AddDays(1));
+        AddDate(Translate("InThreeDays"), "3", Agenda.ThreeDayTarget(today));
+        AddDate(Translate("NextWeek"), Translate("MondayShort"), Agenda.WeekStart(today).AddDays(7));
+        choices.Items.Add(Command(Translate("ChooseDate"), () => PickDate(Translate("Reschedule"), description, initial, reschedule), Glyph("\uE787", Accent)));
 
         void AddDate(string name, string icon, DateTime target)
         {
-            var caption = $"{name} · {Agenda.Date(target, "ddd d. M.")}";
+            var caption = $"{name} · {Agenda.Date(target, Translate("ShortWeekdayDateFormat"))}";
             var badge = Box(Text(icon, 10, Accent, true), Soft, 4, new(3, 0, 3, 0));
             badge.MinWidth = 19;
             ((TextBlock)badge.Child).HorizontalAlignment = HorizontalAlignment.Center;
@@ -135,15 +207,15 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
     {
         var dialog = CreateDialog(title, description, out var panel);
         var input = new DatePicker { SelectedDate = initial.Date, Margin = new(0, 5, 0, 0), MinHeight = 32 };
-        AutomationProperties.SetName(input, title == "Přeplánovat" ? "Nové datum" : title);
-        var error = Wrap("Zadejte platné datum.", 13, Danger);
+        AutomationProperties.SetName(input, title == Translate("Reschedule") ? Translate("NewDate") : title);
+        var error = Wrap(Translate("EnterValidDate"), 13, Danger);
         error.Margin = new(0, 7, 0, 0);
         error.Visibility = Visibility.Collapsed;
         input.DateValidationError += (_, e) => { e.ThrowException = false; error.Visibility = Visibility.Visible; };
         input.SelectedDateChanged += (_, _) => error.Visibility = Visibility.Collapsed;
         panel.Children.Add(input);
         panel.Children.Add(error);
-        AddButtons(dialog, panel, "Uložit", () =>
+        AddButtons(dialog, panel, Translate("Save"), () =>
         {
             if (input.SelectedDate is null) { error.Visibility = Visibility.Visible; return; }
             if (error.Visibility == Visibility.Collapsed) dialog.DialogResult = true;
@@ -157,18 +229,18 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         var single = items.Count == 1;
         var currentProject = items.All(item => item.GroupId == first.GroupId) ? first.GroupId : null;
         var currentSection = currentProject is not null && items.All(item => item.SectionId == first.SectionId) ? first.SectionId : null;
-        var dialog = CreateDialog(single ? "Přesunout úkol" : "Přesunout úkoly",
-            single ? first.Title : $"Vybrané úkoly ({items.Count})", out var panel);
-        var project = Combo("Projekt");
-        var section = Combo("Sekce");
-        panel.Children.Add(Stack(Text("Projekt", 13, Ink, true), project));
-        panel.Children.Add(Stack(Text("Sekce", 13, Ink, true), section));
+        var dialog = CreateDialog(single ? Translate("MoveTask") : Translate("MoveTasks"),
+            single ? first.Title : Translate("SelectedTasksCount", items.Count), out var panel);
+        var project = Combo(Translate("Project"));
+        var section = Combo(Translate("Section"));
+        panel.Children.Add(Stack(Text(Translate("Project"), 13, Ink, true), project));
+        panel.Children.Add(Stack(Text(Translate("Section"), 13, Ink, true), section));
         if (single && first.ParentId is not null)
-            panel.Children.Add(Wrap("Po přesunu bude podúkol samostatným úkolem.", 12, Muted));
-        var notice = Wrap("Načítám sekce…", 12, Muted);
+            panel.Children.Add(Wrap(Translate("SubtaskWillBecomeStandalone"), 12, Muted));
+        var notice = Wrap(Translate("LoadingSections"), 12, Muted);
         notice.Margin = new(0, 8, 0, 0);
         panel.Children.Add(notice);
-        var move = AddButtons(dialog, panel, "Přesunout", () =>
+        var move = AddButtons(dialog, panel, Translate("Move"), () =>
         {
             if (project.SelectedItem is AgendaGroup) dialog.DialogResult = true;
         });
@@ -194,10 +266,10 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             }
             catch (Exception ex) when (!closed)
             {
-                notice.Text = "Sekce se nepodařilo načíst. " + Api.UserError(ex);
+                notice.Text = Translate("LoadSectionsFailed") + Api.UserError(ex);
                 notice.Foreground = Brush(Danger);
                 if (currentProject is { } source && currentSection is { } current)
-                    available = [new(current, source, "Aktuální sekce")];
+                    available = [new(current, source, Translate("CurrentSection"))];
                 ShowSections();
                 move.IsEnabled = project.SelectedItem is AgendaGroup;
             }
@@ -213,7 +285,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         void ShowSections()
         {
             section.Items.Clear();
-            section.Items.Add(new ComboBoxItem { Content = "Bez sekce" });
+            section.Items.Add(new ComboBoxItem { Content = Translate("NoSection") });
             section.SelectedIndex = 0;
             if (project.SelectedItem is not AgendaGroup target) return;
             foreach (var destination in available.Where(value => value.ProjectId == target.Id))
@@ -236,7 +308,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             Owner = owner, Title = title + " · ToDoCal", ShowInTaskbar = false, Width = 430,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize, Background = Brush(Backdrop), FontFamily = new FontFamily("Segoe UI"),
-            Language = XmlLanguage.GetLanguage("cs-CZ"), Content = panel
+            Content = panel
         };
         dialog.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
         StyleWindow(dialog);
@@ -254,7 +326,7 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
     {
         var save = Button(label, apply, AccentFill, OnAccent);
         save.IsDefault = true;
-        var cancel = Button("Zrušit", dialog.Close, Surface, stroke: Line);
+        var cancel = Button(Translate("Cancel"), dialog.Close, Surface, stroke: Line);
         cancel.IsCancel = true;
         cancel.Margin = new(6, 0, 0, 0);
         var buttons = Row(save, cancel);

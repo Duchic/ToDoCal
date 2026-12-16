@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal static class AccountStore
@@ -69,5 +71,5 @@ internal static class AccountStore
     }
 
     private static InvalidOperationException Failure() => new(
-        "Přístup ke Správci přihlašovacích údajů Windows se nezdařil.", new Win32Exception());
+        Translate("CredentialManagerAccessFailed"), new Win32Exception());
 }

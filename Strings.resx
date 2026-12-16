@@ -1,0 +1,1090 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="AccentColour" xml:space="preserve">
+    <value>Barva rozhraní</value>
+  </data>
+  <data name="Accounts" xml:space="preserve">
+    <value>Připojení účtů</value>
+  </data>
+  <data name="ActiveView" xml:space="preserve">
+    <value>Aktivní pohled</value>
+  </data>
+  <data name="AddDeadline" xml:space="preserve">
+    <value>Přidat termín…</value>
+  </data>
+  <data name="AddEvent" xml:space="preserve">
+    <value>+ Událost</value>
+  </data>
+  <data name="AddTask" xml:space="preserve">
+    <value>+ Úkol</value>
+  </data>
+  <data name="AddTaskButton" xml:space="preserve">
+    <value>Přidat úkol</value>
+  </data>
+  <data name="AddTodoistTask" xml:space="preserve">
+    <value>Přidat úkol do Todoistu</value>
+  </data>
+  <data name="AddWorkBlock" xml:space="preserve">
+    <value>Přidat pracovní blok</value>
+  </data>
+  <data name="AddWorkBlockMenu" xml:space="preserve">
+    <value>Přidat pracovní blok…</value>
+  </data>
+  <data name="AgendaCounts" xml:space="preserve">
+    <value>{0} událostí · {1} úkolů</value>
+  </data>
+  <data name="AllDay" xml:space="preserve">
+    <value>Celý den</value>
+  </data>
+  <data name="AllowEditing" xml:space="preserve">
+    <value>Povolit úpravy</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Vzhled</value>
+  </data>
+  <data name="BatchMoveAlreadyRunning" xml:space="preserve">
+    <value>Hromadný přesun už probíhá.</value>
+  </data>
+  <data name="BatchMoveComplete" xml:space="preserve">
+    <value>Přesun dokončen ({0}).</value>
+  </data>
+  <data name="BatchMovePartial" xml:space="preserve">
+    <value>Přesunuto {0} z {1}. {2}</value>
+  </data>
+  <data name="Blue" xml:space="preserve">
+    <value>Modrá</value>
+  </data>
+  <data name="Calendar" xml:space="preserve">
+    <value>Kalendář</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Zrušit</value>
+  </data>
+  <data name="CancelConnecting" xml:space="preserve">
+    <value>Zrušit připojování</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>Zrušit výběr</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Zavřít</value>
+  </data>
+  <data name="CloseTaskPlanning" xml:space="preserve">
+    <value>Zavřít panel plánování úkolů</value>
+  </data>
+  <data name="Collapsed" xml:space="preserve">
+    <value>Sbaleno</value>
+  </data>
+  <data name="CollapseSource" xml:space="preserve">
+    <value>Sbalit {0}</value>
+  </data>
+  <data name="ColourMode" xml:space="preserve">
+    <value>Barevný režim</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>Dokončit</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Dokončeno</value>
+  </data>
+  <data name="CompletedCountSuffix" xml:space="preserve">
+    <value> · {0} hotových</value>
+  </data>
+  <data name="CompletedTask" xml:space="preserve">
+    <value>Dokončeno: {0}</value>
+  </data>
+  <data name="CompletedWithTick" xml:space="preserve">
+    <value>✓ Dokončeno</value>
+  </data>
+  <data name="CompleteTaskFailed" xml:space="preserve">
+    <value>Úkol se nepodařilo dokončit. </value>
+  </data>
+  <data name="CompleteWholeTask" xml:space="preserve">
+    <value>Dokončit celý úkol</value>
+  </data>
+  <data name="ConnectAccount" xml:space="preserve">
+    <value>Připojit účet</value>
+  </data>
+  <data name="ConnectAccountInSettings" xml:space="preserve">
+    <value>Připojte příslušný účet v nastavení.</value>
+  </data>
+  <data name="ConnectGoogleFromMainWindow" xml:space="preserve">
+    <value>Google Kalendář lze připojit v hlavním okně.</value>
+  </data>
+  <data name="ConnectTodoist" xml:space="preserve">
+    <value>Připojit Todoist</value>
+  </data>
+  <data name="ConnectTodoistFromMainWindow" xml:space="preserve">
+    <value>Todoist lze připojit v hlavním okně.</value>
+  </data>
+  <data name="ConnectTodoistInSettings" xml:space="preserve">
+    <value>Připojte Todoist v nastavení.</value>
+  </data>
+  <data name="CredentialManagerAccessFailed" xml:space="preserve">
+    <value>Přístup ke Správci přihlašovacích údajů Windows se nezdařil.</value>
+  </data>
+  <data name="CurrentSection" xml:space="preserve">
+    <value>Aktuální sekce</value>
+  </data>
+  <data name="DailyOverview" xml:space="preserve">
+    <value>Denní přehled</value>
+  </data>
+  <data name="DarkTheme" xml:space="preserve">
+    <value>Tmavý</value>
+  </data>
+  <data name="DayMonthFormat" xml:space="preserve">
+    <value>d. MMMM</value>
+  </data>
+  <data name="DayNumberFormat" xml:space="preserve">
+    <value>d.</value>
+  </data>
+  <data name="DayView" xml:space="preserve">
+    <value>Den</value>
+  </data>
+  <data name="Deadline" xml:space="preserve">
+    <value>Termín dokončení</value>
+  </data>
+  <data name="DeadlineRowLabel" xml:space="preserve">
+    <value>Dokončit
+do</value>
+  </data>
+  <data name="DeadlineTooltip" xml:space="preserve">
+    <value>Dokončit do {0} · {1} · {2}</value>
+  </data>
+  <data name="DefaultDurationDescription" xml:space="preserve">
+    <value>Použije se při přetažení úkolu bez vlastní délky na časovou osu.</value>
+  </data>
+  <data name="DefaultDurationSaved" xml:space="preserve">
+    <value>Výchozí délka je uložená.</value>
+  </data>
+  <data name="DefaultTaskDuration" xml:space="preserve">
+    <value>Výchozí délka úkolu (min)</value>
+  </data>
+  <data name="DemoAtlasProject" xml:space="preserve">
+    <value>Projekt Atlas</value>
+  </data>
+  <data name="DemoClientMeeting" xml:space="preserve">
+    <value>Schůzka s klientem</value>
+  </data>
+  <data name="DemoFocusTime" xml:space="preserve">
+    <value>Blok na soustředění</value>
+  </data>
+  <data name="DemoHome" xml:space="preserve">
+    <value>Domácnost</value>
+  </data>
+  <data name="DemoImplementationSection" xml:space="preserve">
+    <value>Realizace</value>
+  </data>
+  <data name="DemoLunchWithPetra" xml:space="preserve">
+    <value>Oběd s Petrou</value>
+  </data>
+  <data name="DemoMaterialsLabel" xml:space="preserve">
+    <value>podklady</value>
+  </data>
+  <data name="DemoMeetingLabel" xml:space="preserve">
+    <value>schůzka</value>
+  </data>
+  <data name="DemoMeetingRoom" xml:space="preserve">
+    <value>Zasedací místnost</value>
+  </data>
+  <data name="DemoMorningPlanning" xml:space="preserve">
+    <value>Ranní plánování</value>
+  </data>
+  <data name="DemoOrderGift" xml:space="preserve">
+    <value>Objednat dárek</value>
+  </data>
+  <data name="DemoPayInvoice" xml:space="preserve">
+    <value>Uhradit fakturu</value>
+  </data>
+  <data name="DemoPersonal" xml:space="preserve">
+    <value>Osobní</value>
+  </data>
+  <data name="DemoPlanningSection" xml:space="preserve">
+    <value>Plán</value>
+  </data>
+  <data name="DemoPreparationLabel" xml:space="preserve">
+    <value>příprava</value>
+  </data>
+  <data name="DemoPrepareAgenda" xml:space="preserve">
+    <value>Připravit agendu</value>
+  </data>
+  <data name="DemoReviewBudget" xml:space="preserve">
+    <value>Zkontrolovat návrh rozpočtu</value>
+  </data>
+  <data name="DemoRunInPark" xml:space="preserve">
+    <value>Běh v parku</value>
+  </data>
+  <data name="DemoSendMaterials" xml:space="preserve">
+    <value>Poslat podklady týmu</value>
+  </data>
+  <data name="DemoTeamCheckIn" xml:space="preserve">
+    <value>Týmový check-in</value>
+  </data>
+  <data name="DemoTeamLabel" xml:space="preserve">
+    <value>tým</value>
+  </data>
+  <data name="DemoWeekendShopping" xml:space="preserve">
+    <value>Nákup na víkend</value>
+  </data>
+  <data name="DemoWeeklyPlan" xml:space="preserve">
+    <value>Týdenní plán</value>
+  </data>
+  <data name="DemoWeeklyReview" xml:space="preserve">
+    <value>Shrnutí týdne</value>
+  </data>
+  <data name="DemoWork" xml:space="preserve">
+    <value>Práce</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Popis</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>Odpojit</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Hotovo</value>
+  </data>
+  <data name="DragTaskToCalendarDay" xml:space="preserve">
+    <value>Přetáhněte úkol na den v kalendáři.</value>
+  </data>
+  <data name="DragTaskToTime" xml:space="preserve">
+    <value>Přetáhněte úkol na vybraný čas.</value>
+  </data>
+  <data name="DragToResizeTask" xml:space="preserve">
+    <value>Tažením změňte délku úkolu</value>
+  </data>
+  <data name="DueBy" xml:space="preserve">
+    <value>Dokončit do {0}</value>
+  </data>
+  <data name="DuplicateWorkBlock" xml:space="preserve">
+    <value>Úkol už v tomto čase má pracovní blok.</value>
+  </data>
+  <data name="DurationDays" xml:space="preserve">
+    <value>Délka ve dnech</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>Délka v minutách</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Upravit</value>
+  </data>
+  <data name="EditEvent" xml:space="preserve">
+    <value>Upravit událost</value>
+  </data>
+  <data name="EditingNotAvailable" xml:space="preserve">
+    <value>Úpravy nejsou povolené</value>
+  </data>
+  <data name="EditTask" xml:space="preserve">
+    <value>Upravit úkol</value>
+  </data>
+  <data name="EditWorkBlock" xml:space="preserve">
+    <value>Upravit pracovní blok</value>
+  </data>
+  <data name="EditWorkBlockInCalendar" xml:space="preserve">
+    <value>Čas pracovního bloku upravte v kalendáři.</value>
+  </data>
+  <data name="EditWorkBlockTime" xml:space="preserve">
+    <value>Upravit čas bloku…</value>
+  </data>
+  <data name="EnableCalendarEditingInSettings" xml:space="preserve">
+    <value>V nastavení povolte úpravy událostí Google.</value>
+  </data>
+  <data name="EnableSampleData" xml:space="preserve">
+    <value>Zapnout ukázková data</value>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>Konec</value>
+  </data>
+  <data name="EndOfWorkDay" xml:space="preserve">
+    <value>Konec pracovního dne</value>
+  </data>
+  <data name="EndTime" xml:space="preserve">
+    <value>Čas konce</value>
+  </data>
+  <data name="EnterDurationUpToYear" xml:space="preserve">
+    <value>Zadejte délku jako kladné celé číslo do jednoho roku.</value>
+  </data>
+  <data name="EnterHoursAndMinutes" xml:space="preserve">
+    <value>Zadejte časy ve formátu HH:mm.</value>
+  </data>
+  <data name="EnterName" xml:space="preserve">
+    <value>Zadejte název.</value>
+  </data>
+  <data name="EnterOptionalDate" xml:space="preserve">
+    <value>Zadejte datum ve formátu d. m. rrrr, nebo nechte termín prázdný.</value>
+  </data>
+  <data name="EnterTaskName" xml:space="preserve">
+    <value>Zadejte název úkolu.</value>
+  </data>
+  <data name="EnterTimeExample" xml:space="preserve">
+    <value>Zadejte čas ve formátu 09:30.</value>
+  </data>
+  <data name="EnterTodoistToken" xml:space="preserve">
+    <value>Zadejte svůj API token z nastavení Todoistu.</value>
+  </data>
+  <data name="EnterValidBlockDate" xml:space="preserve">
+    <value>Zadejte platné datum bloku.</value>
+  </data>
+  <data name="EnterValidDate" xml:space="preserve">
+    <value>Zadejte platné datum.</value>
+  </data>
+  <data name="EnterValidToken" xml:space="preserve">
+    <value>Vložte platný API token.</value>
+  </data>
+  <data name="EnterValidWorkBlockDuration" xml:space="preserve">
+    <value>Zadejte délku od 1 do 1440 minut.</value>
+  </data>
+  <data name="EnterViewName" xml:space="preserve">
+    <value>Zadejte název pohledu.</value>
+  </data>
+  <data name="Event" xml:space="preserve">
+    <value>Událost</value>
+  </data>
+  <data name="EventDetails" xml:space="preserve">
+    <value>Detail události</value>
+  </data>
+  <data name="EventEndBeforeStart" xml:space="preserve">
+    <value>Konec události musí být po začátku.</value>
+  </data>
+  <data name="EventChangedSinceLoaded" xml:space="preserve">
+    <value>Událost se mezitím změnila. Obnovte přehled a otevřete ji znovu.</value>
+  </data>
+  <data name="ExitFullScreen" xml:space="preserve">
+    <value>Ukončit celou obrazovku</value>
+  </data>
+  <data name="ExitToDoCal" xml:space="preserve">
+    <value>Ukončit ToDoCal</value>
+  </data>
+  <data name="Expanded" xml:space="preserve">
+    <value>Rozbaleno</value>
+  </data>
+  <data name="ExpandSource" xml:space="preserve">
+    <value>Rozbalit {0}</value>
+  </data>
+  <data name="FileOrTransferFailed" xml:space="preserve">
+    <value>Přenos dat nebo čtení souboru se nezdařilo.</value>
+  </data>
+  <data name="FinishSignInInBrowser" xml:space="preserve">
+    <value>Dokončete přihlášení v prohlížeči.</value>
+  </data>
+  <data name="FlexibleNumericDateFormat" xml:space="preserve">
+    <value>d.M.yyyy</value>
+  </data>
+  <data name="FridayShort" xml:space="preserve">
+    <value>Pá</value>
+  </data>
+  <data name="FullScreen" xml:space="preserve">
+    <value>Celá obrazovka</value>
+  </data>
+  <data name="FullWeekdayDateFormat" xml:space="preserve">
+    <value>dddd d. MMMM yyyy</value>
+  </data>
+  <data name="GoogleCalendar" xml:space="preserve">
+    <value>Google Kalendář</value>
+  </data>
+  <data name="GoogleCalendarDateRange" xml:space="preserve">
+    <value>Google Kalendář · {0} – {1}</value>
+  </data>
+  <data name="GoogleCalendarErrorPrefix" xml:space="preserve">
+    <value>Google Kalendář · </value>
+  </data>
+  <data name="GoogleCalendarField" xml:space="preserve">
+    <value>Kalendář Google</value>
+  </data>
+  <data name="GoogleClientJsonDescription" xml:space="preserve">
+    <value>Tato verze potřebuje soubor JSON klienta OAuth. Po jeho výběru se přihlásíte v prohlížeči.</value>
+  </data>
+  <data name="GoogleConnected" xml:space="preserve">
+    <value>Google Kalendář byl připojen.</value>
+  </data>
+  <data name="GoogleConnectedReadOnly" xml:space="preserve">
+    <value>Účet je připojený pro čtení. Pro vytváření a přesouvání událostí povolte úpravy.</value>
+  </data>
+  <data name="GoogleConnectedReadWrite" xml:space="preserve">
+    <value>Účet je připojený pro čtení i úpravy událostí.</value>
+  </data>
+  <data name="GoogleDeniedCalendarAccess" xml:space="preserve">
+    <value>Google nepovolil přístup ke kalendáři.</value>
+  </data>
+  <data name="GoogleDidNotReturnRefreshToken" xml:space="preserve">
+    <value>Google nevydal obnovovací token. Zkuste připojení zopakovat.</value>
+  </data>
+  <data name="GoogleDisconnected" xml:space="preserve">
+    <value>Google Kalendář byl odpojen.</value>
+  </data>
+  <data name="GoogleSignInDescription" xml:space="preserve">
+    <value>Přihlaste se v prohlížeči a povolte čtení kalendářů a událostí.</value>
+  </data>
+  <data name="GoogleSignInExpired" xml:space="preserve">
+    <value>Google · Přihlášení vypršelo nebo bylo odmítnuto. Připojte účet znovu.</value>
+  </data>
+  <data name="GoToDay" xml:space="preserve">
+    <value>Přejít na den</value>
+  </data>
+  <data name="GrantCalendarReadAccess" xml:space="preserve">
+    <value>V prohlížeči povolte čtení seznamu kalendářů i událostí.</value>
+  </data>
+  <data name="GrantCalendarWriteAccess" xml:space="preserve">
+    <value>V prohlížeči povolte čtení seznamu kalendářů a úpravy událostí.</value>
+  </data>
+  <data name="Green" xml:space="preserve">
+    <value>Zelená</value>
+  </data>
+  <data name="HideWeekends" xml:space="preserve">
+    <value>Skrýt víkendy v týdenním přehledu</value>
+  </data>
+  <data name="ChangeDeadline" xml:space="preserve">
+    <value>Změnit ({0})…</value>
+  </data>
+  <data name="CheckAccountPermissions" xml:space="preserve">
+    <value>Zkontrolujte oprávnění účtu a nastavení služby.</value>
+  </data>
+  <data name="CheckingTodoistAccess" xml:space="preserve">
+    <value>Ověřuji přístup k Todoistu…</value>
+  </data>
+  <data name="ChooseDate" xml:space="preserve">
+    <value>Vybrat datum…</value>
+  </data>
+  <data name="ChooseGoogleOAuthClient" xml:space="preserve">
+    <value>Klient OAuth z Google Cloud</value>
+  </data>
+  <data name="ChooseJsonFile" xml:space="preserve">
+    <value>Vybrat soubor JSON</value>
+  </data>
+  <data name="ChooseSource" xml:space="preserve">
+    <value>Vyberte kalendář nebo projekt.</value>
+  </data>
+  <data name="ChooseSourceAndEnterName" xml:space="preserve">
+    <value>Vyberte kalendář nebo projekt a zadejte název.</value>
+  </data>
+  <data name="InThreeDays" xml:space="preserve">
+    <value>Za 3 dny</value>
+  </data>
+  <data name="InvalidSignIn" xml:space="preserve">
+    <value>Neplatné přihlášení.</value>
+  </data>
+  <data name="ItemAlreadySaving" xml:space="preserve">
+    <value>Položka se právě ukládá.</value>
+  </data>
+  <data name="ItemCannotBeEdited" xml:space="preserve">
+    <value>Tuto položku nelze upravit.</value>
+  </data>
+  <data name="Labels" xml:space="preserve">
+    <value>Štítky · {0}</value>
+  </data>
+  <data name="LightTheme" xml:space="preserve">
+    <value>Světlý</value>
+  </data>
+  <data name="LoadingAgenda" xml:space="preserve">
+    <value>Načítám přehled…</value>
+  </data>
+  <data name="LoadingEvents" xml:space="preserve">
+    <value>Načítám události…</value>
+  </data>
+  <data name="LoadingSections" xml:space="preserve">
+    <value>Načítám sekce…</value>
+  </data>
+  <data name="LoadingTasks" xml:space="preserve">
+    <value>Načítám úkoly…</value>
+  </data>
+  <data name="LoadingTodoistProjects" xml:space="preserve">
+    <value>Načítám projekty Todoistu…</value>
+  </data>
+  <data name="LoadSectionsFailed" xml:space="preserve">
+    <value>Sekce se nepodařilo načíst. </value>
+  </data>
+  <data name="Location" xml:space="preserve">
+    <value>Místo</value>
+  </data>
+  <data name="LongDateFormat" xml:space="preserve">
+    <value>d. MMMM yyyy</value>
+  </data>
+  <data name="MissingAppIcon" xml:space="preserve">
+    <value>V aplikaci chybí ikona ToDoCal.</value>
+  </data>
+  <data name="MissingCreatedTaskId" xml:space="preserve">
+    <value>Todoist nepotvrdil identifikátor vytvořeného úkolu. Obnovte přehled.</value>
+  </data>
+  <data name="MissingGoogleClientDetails" xml:space="preserve">
+    <value>V konfiguraci Google chybí údaje desktopového klienta.</value>
+  </data>
+  <data name="MissingGoogleLoginConfiguration" xml:space="preserve">
+    <value>V této verzi chybí konfigurace přihlášení ke Googlu.</value>
+  </data>
+  <data name="MondayShort" xml:space="preserve">
+    <value>Po</value>
+  </data>
+  <data name="MonthView" xml:space="preserve">
+    <value>Měsíc</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Přesunout</value>
+  </data>
+  <data name="MoveCount" xml:space="preserve">
+    <value>Přesunout ({0}) ▾</value>
+  </data>
+  <data name="MoveItemFailed" xml:space="preserve">
+    <value>Položku se nepodařilo přesunout.</value>
+  </data>
+  <data name="MoveSelectedTasks" xml:space="preserve">
+    <value>Přesunout vybrané úkoly</value>
+  </data>
+  <data name="MoveTask" xml:space="preserve">
+    <value>Přesunout úkol</value>
+  </data>
+  <data name="MoveTasks" xml:space="preserve">
+    <value>Přesunout úkoly</value>
+  </data>
+  <data name="MoveToProjectOrSection" xml:space="preserve">
+    <value>Přesunout do projektu nebo sekce…</value>
+  </data>
+  <data name="MovingSelectedTasks" xml:space="preserve">
+    <value>Přesouvám vybrané úkoly…</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Název</value>
+  </data>
+  <data name="NewDate" xml:space="preserve">
+    <value>Nové datum</value>
+  </data>
+  <data name="NewEvent" xml:space="preserve">
+    <value>Nová událost</value>
+  </data>
+  <data name="NewItem" xml:space="preserve">
+    <value>Nová položka</value>
+  </data>
+  <data name="NewTask" xml:space="preserve">
+    <value>Nový úkol</value>
+  </data>
+  <data name="NextDay" xml:space="preserve">
+    <value>Další den</value>
+  </data>
+  <data name="NextGoogleCalendarPeriod" xml:space="preserve">
+    <value>Další období Google Kalendáře</value>
+  </data>
+  <data name="NextMonth" xml:space="preserve">
+    <value>Další měsíc</value>
+  </data>
+  <data name="NextPeriod" xml:space="preserve">
+    <value>Další období</value>
+  </data>
+  <data name="NextWeek" xml:space="preserve">
+    <value>Příští týden</value>
+  </data>
+  <data name="NoAvailableTodoistProject" xml:space="preserve">
+    <value>Nenašel se žádný dostupný projekt Todoistu.</value>
+  </data>
+  <data name="NoCalendarsLoaded" xml:space="preserve">
+    <value>Žádné načtené kalendáře</value>
+  </data>
+  <data name="NoDate" xml:space="preserve">
+    <value>Bez termínu</value>
+  </data>
+  <data name="NoEvents" xml:space="preserve">
+    <value>Žádné události</value>
+  </data>
+  <data name="NoProjectsLoaded" xml:space="preserve">
+    <value>Žádné načtené projekty</value>
+  </data>
+  <data name="NoSearchResults" xml:space="preserve">
+    <value>Žádné odpovídající položky.</value>
+  </data>
+  <data name="NoSection" xml:space="preserve">
+    <value>Bez sekce</value>
+  </data>
+  <data name="NoSpecificTime" xml:space="preserve">
+    <value>Bez konkrétního času</value>
+  </data>
+  <data name="NoTasks" xml:space="preserve">
+    <value>Žádné úkoly</value>
+  </data>
+  <data name="NoTasksInTab" xml:space="preserve">
+    <value>V této záložce nejsou žádné úkoly.</value>
+  </data>
+  <data name="NoTime" xml:space="preserve">
+    <value>Bez času</value>
+  </data>
+  <data name="NoTodoistProjects" xml:space="preserve">
+    <value>Todoist nemá žádný dostupný projekt.</value>
+  </data>
+  <data name="NoWritableCalendar" xml:space="preserve">
+    <value>Nenašel se žádný kalendář s oprávněním k úpravám.</value>
+  </data>
+  <data name="NumericDateFormat" xml:space="preserve">
+    <value>d. M. yyyy</value>
+  </data>
+  <data name="OpenDetails" xml:space="preserve">
+    <value>Otevřít detail</value>
+  </data>
+  <data name="OpenInCalendar" xml:space="preserve">
+    <value>Otevřít v Kalendáři</value>
+  </data>
+  <data name="OpenInTodoist" xml:space="preserve">
+    <value>Otevřít v Todoistu</value>
+  </data>
+  <data name="OpenLinkFailed" xml:space="preserve">
+    <value>Odkaz se nepodařilo otevřít ve výchozím prohlížeči.</value>
+  </data>
+  <data name="OpenSettings" xml:space="preserve">
+    <value>Otevřít nastavení</value>
+  </data>
+  <data name="OpenToDoCal" xml:space="preserve">
+    <value>Otevřít ToDoCal</value>
+  </data>
+  <data name="OpenToDoCalShortcut" xml:space="preserve">
+    <value>Otevřít ToDoCal  ↗</value>
+  </data>
+  <data name="OptionalDate" xml:space="preserve">
+    <value>Termín, nepovinný</value>
+  </data>
+  <data name="OptionalDateHint" xml:space="preserve">
+    <value>Například 18. 12. 2026. Prázdné pole znamená úkol bez termínu.</value>
+  </data>
+  <data name="OptionalDateLabel" xml:space="preserve">
+    <value>Termín · nepovinný</value>
+  </data>
+  <data name="Orange" xml:space="preserve">
+    <value>Oranžová</value>
+  </data>
+  <data name="Overdue" xml:space="preserve">
+    <value>Po termínu</value>
+  </data>
+  <data name="OverdueSince" xml:space="preserve">
+    <value>Po termínu · {0}</value>
+  </data>
+  <data name="PanelClosed" xml:space="preserve">
+    <value>Panel zavřený</value>
+  </data>
+  <data name="PanelOpen" xml:space="preserve">
+    <value>Panel otevřený</value>
+  </data>
+  <data name="PlannedTime" xml:space="preserve">
+    <value>Naplánováno · {0}</value>
+  </data>
+  <data name="Planning" xml:space="preserve">
+    <value>Plánování</value>
+  </data>
+  <data name="PreviousDay" xml:space="preserve">
+    <value>Předchozí den</value>
+  </data>
+  <data name="PreviousGoogleCalendarPeriod" xml:space="preserve">
+    <value>Předchozí období Google Kalendáře</value>
+  </data>
+  <data name="PreviousMonth" xml:space="preserve">
+    <value>Předchozí měsíc</value>
+  </data>
+  <data name="PreviousPeriod" xml:space="preserve">
+    <value>Předchozí období</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priorita</value>
+  </data>
+  <data name="PriorityHigh" xml:space="preserve">
+    <value>P2 · Vysoká</value>
+  </data>
+  <data name="PriorityHighest" xml:space="preserve">
+    <value>P1 · Nejvyšší</value>
+  </data>
+  <data name="PriorityMedium" xml:space="preserve">
+    <value>P3 · Střední</value>
+  </data>
+  <data name="PriorityNormal" xml:space="preserve">
+    <value>P4 · Běžná</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>Projekt</value>
+  </data>
+  <data name="Purple" xml:space="preserve">
+    <value>Fialová</value>
+  </data>
+  <data name="ReconnectAccount" xml:space="preserve">
+    <value>Připojte účet znovu.</value>
+  </data>
+  <data name="RecurringTaskRequiresDate" xml:space="preserve">
+    <value>Opakovaný úkol si musí ponechat termín.</value>
+  </data>
+  <data name="RefreshShortcut" xml:space="preserve">
+    <value>Obnovit (F5)</value>
+  </data>
+  <data name="RemoveDeadline" xml:space="preserve">
+    <value>Odebrat termín dokončení</value>
+  </data>
+  <data name="RemoveView" xml:space="preserve">
+    <value>Odebrat pohled</value>
+  </data>
+  <data name="RemoveWorkBlock" xml:space="preserve">
+    <value>Odebrat pracovní blok</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Přejmenovat…</value>
+  </data>
+  <data name="RenameView" xml:space="preserve">
+    <value>Přejmenovat pohled</value>
+  </data>
+  <data name="RequestCouldNotComplete" xml:space="preserve">
+    <value>Požadavek se nepodařilo dokončit.</value>
+  </data>
+  <data name="RequestExpiredOrCancelled" xml:space="preserve">
+    <value>Požadavek vypršel nebo byl zrušen.</value>
+  </data>
+  <data name="RequestFailed" xml:space="preserve">
+    <value>Požadavek se nezdařil.</value>
+  </data>
+  <data name="RequestRateLimited" xml:space="preserve">
+    <value>Služba omezila počet požadavků. Zkuste to později.</value>
+  </data>
+  <data name="ResetZoom" xml:space="preserve">
+    <value>Obnovit přiblížení časové osy</value>
+  </data>
+  <data name="Reschedule" xml:space="preserve">
+    <value>Přeplánovat</value>
+  </data>
+  <data name="RescheduleThisOccurrence" xml:space="preserve">
+    <value>Změna termínu platí pro tento výskyt.</value>
+  </data>
+  <data name="ResizeTask" xml:space="preserve">
+    <value>Změnit délku úkolu {0}</value>
+  </data>
+  <data name="ResizeTaskFailed" xml:space="preserve">
+    <value>Délku úkolu se nepodařilo změnit.</value>
+  </data>
+  <data name="ResizeTaskInstructions" xml:space="preserve">
+    <value>Použijte šipky nahoru a dolů nebo přetáhněte okraj.</value>
+  </data>
+  <data name="ReturnToAppAfterSignIn" xml:space="preserve">
+    <value>Přihlášení proběhlo. Vraťte se do ToDoCal.</value>
+  </data>
+  <data name="Rose" xml:space="preserve">
+    <value>Růžová</value>
+  </data>
+  <data name="SampleData" xml:space="preserve">
+    <value>Ukázková data</value>
+  </data>
+  <data name="SaturdayShort" xml:space="preserve">
+    <value>So</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Uložit</value>
+  </data>
+  <data name="SaveAppearanceFailed" xml:space="preserve">
+    <value>Nastavení vzhledu se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveCompletedVisibilityFailed" xml:space="preserve">
+    <value>Nastavení dokončených úkolů se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveCompletionHistoryFailed" xml:space="preserve">
+    <value>Úkol je dokončený. Místní historii se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveCurrentView" xml:space="preserve">
+    <value>Uložit aktuální pohled</value>
+  </data>
+  <data name="SaveDefaultDurationFailed" xml:space="preserve">
+    <value>Výchozí délku se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveDuration" xml:space="preserve">
+    <value>Uložit délku</value>
+  </data>
+  <data name="SavedViews" xml:space="preserve">
+    <value>Uložené pohledy</value>
+  </data>
+  <data name="SaveNewToken" xml:space="preserve">
+    <value>Uložit nový token</value>
+  </data>
+  <data name="SaveSourceFiltersFailed" xml:space="preserve">
+    <value>Výběr kalendářů a projektů se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveView" xml:space="preserve">
+    <value>Uložit pohled</value>
+  </data>
+  <data name="SaveViewChangesFailed" xml:space="preserve">
+    <value>Změnu uloženého pohledu se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveWorkBlocksFailed" xml:space="preserve">
+    <value>Pracovní bloky se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveWorkHours" xml:space="preserve">
+    <value>Uložit pracovní hodiny</value>
+  </data>
+  <data name="SaveWorkHoursFailed" xml:space="preserve">
+    <value>Pracovní hodiny se nepodařilo uložit.</value>
+  </data>
+  <data name="SaveZoomFailed" xml:space="preserve">
+    <value>Přiblížení se nepodařilo uložit.</value>
+  </data>
+  <data name="SavingItem" xml:space="preserve">
+    <value>Položka se ukládá…</value>
+  </data>
+  <data name="SavingTask" xml:space="preserve">
+    <value>Ukládám úkol…</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Hledat</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Název úkolu nebo události</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>Výsledky hledání</value>
+  </data>
+  <data name="SearchResultsTruncated" xml:space="preserve">
+    <value>Zobrazuji prvních {0} výsledků. Upřesněte název.</value>
+  </data>
+  <data name="SearchShortcut" xml:space="preserve">
+    <value>Hledat (Ctrl+K)</value>
+  </data>
+  <data name="SearchTitle" xml:space="preserve">
+    <value>Hledat · ToDoCal</value>
+  </data>
+  <data name="Section" xml:space="preserve">
+    <value>Sekce</value>
+  </data>
+  <data name="SelectDesktopClientJson" xml:space="preserve">
+    <value>Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače.</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>Vybráno</value>
+  </data>
+  <data name="SelectedDay" xml:space="preserve">
+    <value>Vybraný den</value>
+  </data>
+  <data name="SelectedTasksCount" xml:space="preserve">
+    <value>Vybrané úkoly ({0})</value>
+  </data>
+  <data name="SelectMultiple" xml:space="preserve">
+    <value>Vybrat více</value>
+  </data>
+  <data name="SelectTask" xml:space="preserve">
+    <value>Vybrat úkol {0}</value>
+  </data>
+  <data name="SelectTasksForBatchMove" xml:space="preserve">
+    <value>Vyberte úkoly pro společný přesun.</value>
+  </data>
+  <data name="ServiceConnectionFailed" xml:space="preserve">
+    <value>Připojení ke službě se nezdařilo. Zkontrolujte internet.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Nastavení</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Nastavení · ToDoCal</value>
+  </data>
+  <data name="ShortDateFormat" xml:space="preserve">
+    <value>d. M.</value>
+  </data>
+  <data name="ShortWeekdayDateFormat" xml:space="preserve">
+    <value>ddd d. M.</value>
+  </data>
+  <data name="ShowCompletedTasks" xml:space="preserve">
+    <value>Zobrazovat dokončené úkoly v kalendáři</value>
+  </data>
+  <data name="ShowMyData" xml:space="preserve">
+    <value>Zobrazit vlastní data</value>
+  </data>
+  <data name="ScheduledDate" xml:space="preserve">
+    <value>Termín</value>
+  </data>
+  <data name="ScheduledTaskDragHint" xml:space="preserve">
+    <value>
+Termín {0}
+Přetažením změníte termín</value>
+  </data>
+  <data name="SignInDenied" xml:space="preserve">
+    <value>Přihlášení bylo odmítnuto.</value>
+  </data>
+  <data name="SignInWithGoogle" xml:space="preserve">
+    <value>Přihlásit přes Google</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Začátek</value>
+  </data>
+  <data name="StartOfWorkDay" xml:space="preserve">
+    <value>Začátek pracovního dne</value>
+  </data>
+  <data name="SubtaskWillBecomeStandalone" xml:space="preserve">
+    <value>Po přesunu bude podúkol samostatným úkolem.</value>
+  </data>
+  <data name="SundayShort" xml:space="preserve">
+    <value>Ne</value>
+  </data>
+  <data name="Task" xml:space="preserve">
+    <value>Úkol</value>
+  </data>
+  <data name="TaskAddedWithDate" xml:space="preserve">
+    <value>Úkol přidán na {0}.</value>
+  </data>
+  <data name="TaskAddedWithoutDate" xml:space="preserve">
+    <value>Úkol přidán bez termínu.</value>
+  </data>
+  <data name="TaskCannotBeScheduled" xml:space="preserve">
+    <value>Úkol už nelze naplánovat.</value>
+  </data>
+  <data name="TaskDetails" xml:space="preserve">
+    <value>Detail úkolu</value>
+  </data>
+  <data name="TaskChangedSinceLoaded" xml:space="preserve">
+    <value>Úkol se mezitím změnil. Obnovte přehled a otevřete ho znovu.</value>
+  </data>
+  <data name="TaskName" xml:space="preserve">
+    <value>Název úkolu</value>
+  </data>
+  <data name="TaskPlanning" xml:space="preserve">
+    <value>Plánování úkolů</value>
+  </data>
+  <data name="TaskPlanningCount" xml:space="preserve">
+    <value>Plánování úkolů ({0})</value>
+  </data>
+  <data name="TaskPlanningPanel" xml:space="preserve">
+    <value>Panel plánování úkolů</value>
+  </data>
+  <data name="TaskPriority" xml:space="preserve">
+    <value>Priorita P{0}</value>
+  </data>
+  <data name="Tasks" xml:space="preserve">
+    <value>Úkoly</value>
+  </data>
+  <data name="Teal" xml:space="preserve">
+    <value>Tyrkysová</value>
+  </data>
+  <data name="ThreeDayView" xml:space="preserve">
+    <value>3 dny</value>
+  </data>
+  <data name="ThursdayShort" xml:space="preserve">
+    <value>Čt</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Čas</value>
+  </data>
+  <data name="TimeInvalidDueToDaylightSaving" xml:space="preserve">
+    <value>Zadaný čas neexistuje kvůli přechodu na letní čas.</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Dnes</value>
+  </data>
+  <data name="TodoistAccountChanged" xml:space="preserve">
+    <value>Účet Todoistu se mezitím změnil.</value>
+  </data>
+  <data name="TodoistApiToken" xml:space="preserve">
+    <value>API token Todoistu</value>
+  </data>
+  <data name="TodoistConnected" xml:space="preserve">
+    <value>Todoist byl připojen.</value>
+  </data>
+  <data name="TodoistConnectedDescription" xml:space="preserve">
+    <value>Účet je uložený. Odškrtnutí se zapisuje do Todoistu.</value>
+  </data>
+  <data name="TodoistConnectionChanged" xml:space="preserve">
+    <value>Připojení k Todoistu se mezitím změnilo.</value>
+  </data>
+  <data name="TodoistDisconnected" xml:space="preserve">
+    <value>Todoist byl odpojen.</value>
+  </data>
+  <data name="TodoistNotConnected" xml:space="preserve">
+    <value>Todoist není připojený.</value>
+  </data>
+  <data name="TodoistPlanRequired" xml:space="preserve">
+    <value>Tato funkce vyžaduje odpovídající tarif Todoistu.</value>
+  </data>
+  <data name="TodoistProject" xml:space="preserve">
+    <value>Projekt Todoistu</value>
+  </data>
+  <data name="TodoistRejectedChange" xml:space="preserve">
+    <value>Todoist změnu nepřijal. Zkontrolujte zadané údaje a oprávnění v projektu.</value>
+  </data>
+  <data name="TodoistTaskPlanning" xml:space="preserve">
+    <value>Plánování úkolů Todoistu</value>
+  </data>
+  <data name="ToggleFullScreenShortcut" xml:space="preserve">
+    <value>Přepnout režim celé obrazovky (F11)</value>
+  </data>
+  <data name="Tomorrow" xml:space="preserve">
+    <value>Zítra</value>
+  </data>
+  <data name="TrayTitle" xml:space="preserve">
+    <value>ToDoCal · Denní přehled</value>
+  </data>
+  <data name="TuesdayShort" xml:space="preserve">
+    <value>Út</value>
+  </data>
+  <data name="UnexpectedDataFormat" xml:space="preserve">
+    <value>Data mají neočekávaný formát.</value>
+  </data>
+  <data name="UnscheduledTaskDragHint" xml:space="preserve">
+    <value>
+Přetažením úkol naplánujete</value>
+  </data>
+  <data name="UpdateTaskFailed" xml:space="preserve">
+    <value>Úkol se nepodařilo upravit.</value>
+  </data>
+  <data name="UpdateViewFilters" xml:space="preserve">
+    <value>Uložit aktuální výběr do pohledu</value>
+  </data>
+  <data name="UseSelectedDayAsDate" xml:space="preserve">
+    <value>Vložit datum z denního přehledu</value>
+  </data>
+  <data name="ValidDurationRange" xml:space="preserve">
+    <value>Zadejte celé číslo od 1 do {0} minut.</value>
+  </data>
+  <data name="ViewName" xml:space="preserve">
+    <value>Název pohledu</value>
+  </data>
+  <data name="ViewNameAlreadyUsed" xml:space="preserve">
+    <value>Tento název už používá jiný pohled.</value>
+  </data>
+  <data name="ViewOptions" xml:space="preserve">
+    <value>Možnosti pohledu „{0}“</value>
+  </data>
+  <data name="WednesdayShort" xml:space="preserve">
+    <value>St</value>
+  </data>
+  <data name="WeekdayDateFormat" xml:space="preserve">
+    <value>dddd d. MMMM</value>
+  </data>
+  <data name="WeekView" xml:space="preserve">
+    <value>Týden</value>
+  </data>
+  <data name="WorkBlock" xml:space="preserve">
+    <value>Pracovní blok</value>
+  </data>
+  <data name="WorkBlockDate" xml:space="preserve">
+    <value>Datum bloku</value>
+  </data>
+  <data name="WorkBlockDurationOutOfRange" xml:space="preserve">
+    <value>Délka bloku musí být od 1 minuty do 24 hodin.</value>
+  </data>
+  <data name="WorkBlockUnavailable" xml:space="preserve">
+    <value>Pracovní blok už není k dispozici.</value>
+  </data>
+  <data name="WorkHours" xml:space="preserve">
+    <value>Pracovní hodiny</value>
+  </data>
+  <data name="WorkHoursSaved" xml:space="preserve">
+    <value>Pracovní hodiny jsou uložené.</value>
+  </data>
+  <data name="WorkingHoursDescription" xml:space="preserve">
+    <value>Časová osa se otevírá na začátku pracovního dne. Hodiny mimo tento rozsah jsou podbarvené.</value>
+  </data>
+  <data name="WorkingHoursEndBeforeStart" xml:space="preserve">
+    <value>Konec pracovního dne musí být později než začátek.</value>
+  </data>
+  <data name="WorkloadTooltip" xml:space="preserve">
+    <value>{0} · Obsazeno {1} h v pracovní době {2}–{3}</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>Přiblížit časovou osu</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>Oddálit časovou osu</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Jazyk</value>
+  </data>
+  <data name="SaveLanguageFailed" xml:space="preserve">
+    <value>Nastavení jazyka se nepodařilo uložit.</value>
+  </data>
+</root>

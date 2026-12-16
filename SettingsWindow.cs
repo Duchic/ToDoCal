@@ -13,6 +13,8 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using static ToDoCal.Ui;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal enum SettingsPage { Appearance, WorkHours, Planning, Accounts }
@@ -32,7 +34,7 @@ internal sealed class SettingsWindow : Window
     {
         this.state = state;
         this.page = page;
-        Title = "Nastavení · ToDoCal";
+        Title = Translate("SettingsTitle");
         Width = 565;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -57,10 +59,12 @@ internal sealed class SettingsWindow : Window
 
     private void Render()
     {
+        Title = Translate("SettingsTitle");
+        Language = WindowLanguage;
         root.Children.Clear();
-        root.Children.Add(Text("Nastavení", 24, Ink, true));
-        var tabs = Row(Tab("Vzhled", SettingsPage.Appearance), Tab("Pracovní hodiny", SettingsPage.WorkHours),
-            Tab("Plánování", SettingsPage.Planning), Tab("Připojení účtů", SettingsPage.Accounts));
+        root.Children.Add(Text(Translate("Settings"), 24, Ink, true));
+        var tabs = Row(Tab(Translate("Appearance"), SettingsPage.Appearance), Tab(Translate("WorkHours"), SettingsPage.WorkHours),
+            Tab(Translate("Planning"), SettingsPage.Planning), Tab(Translate("Accounts"), SettingsPage.Accounts));
         tabs.Margin = new(0, 9, 0, 0);
         root.Children.Add(tabs);
 
@@ -72,14 +76,14 @@ internal sealed class SettingsWindow : Window
         var bottom = Row();
         bottom.Margin = new(0, 12, 0, 0);
         if (page == SettingsPage.Accounts && (state.HasTodoist || state.HasGoogle) && active is null)
-            bottom.Children.Add(Button(state.Demo ? "Zobrazit vlastní data" : "Zapnout ukázková data", () =>
+            bottom.Children.Add(Button(state.Demo ? Translate("ShowMyData") : Translate("EnableSampleData"), () =>
             {
                 state.SetDemo(!state.Demo);
                 AccountsChanged = true;
                 Close();
             }, Backdrop));
-        if (active is not null) bottom.Children.Add(Button("Zrušit připojování", () => active?.Cancel(), Backdrop));
-        bottom.Children.Add(Button("Hotovo", Close, Surface, stroke: Line));
+        if (active is not null) bottom.Children.Add(Button(Translate("CancelConnecting"), () => active?.Cancel(), Backdrop));
+        bottom.Children.Add(Button(Translate("Done"), Close, Surface, stroke: Line));
         root.Children.Add(bottom);
         if (page == SettingsPage.Accounts && notice is not null)
         {
@@ -93,21 +97,22 @@ internal sealed class SettingsWindow : Window
     {
         var selected = target == page;
         var tab = Button(label, () => ShowPage(target), selected ? Soft : Backdrop, selected ? Accent : Muted);
-        AutomationProperties.SetItemStatus(tab, selected ? "Vybráno" : "");
+        AutomationProperties.SetItemStatus(tab, selected ? Translate("Selected") : "");
         tab.IsEnabled = active is null || selected;
         return tab;
     }
 
     private void AddAppearance()
     {
+        AddLanguage();
         var warning = Wrap("", 13, Danger);
         warning.Visibility = Visibility.Collapsed;
-        var light = Option("Světlý", !state.Preferences.DarkMode);
-        var dark = Option("Tmavý", state.Preferences.DarkMode);
+        var light = Option(Translate("LightTheme"), !state.Preferences.DarkMode);
+        var dark = Option(Translate("DarkTheme"), state.Preferences.DarkMode);
         var restoring = false;
         var options = Row(light, dark);
         options.Margin = new(0, 9, 0, 0);
-        AddCard(Stack(Text("Barevný režim", 16, Ink, true), options));
+        AddCard(Stack(Text(Translate("ColourMode"), 16, Ink, true), options));
 
         var choices = new List<(ThemeAccent Accent, Button Button, TextBlock Checkmark)>();
         var swatches = new UniformGrid { Columns = 3, Margin = new(0, 8, 0, 0) };
@@ -131,7 +136,7 @@ internal sealed class SettingsWindow : Window
             swatches.Children.Add(button);
         }
         warning.Margin = new(0, 3, 0, 0);
-        AddCard(Stack(Text("Barva rozhraní", 16, Ink, true), swatches, warning));
+        AddCard(Stack(Text(Translate("AccentColour"), 16, Ink, true), swatches, warning));
         RefreshSelection();
         light.Checked += (_, _) => Select(false, state.Preferences.AccentColor);
         dark.Checked += (_, _) => Select(true, state.Preferences.AccentColor);
@@ -150,7 +155,7 @@ internal sealed class SettingsWindow : Window
                 light.IsChecked = !state.Preferences.DarkMode;
                 dark.IsChecked = state.Preferences.DarkMode;
                 restoring = false;
-                warning.Text = "Nastavení vzhledu se nepodařilo uložit.";
+                warning.Text = Translate("SaveAppearanceFailed");
                 warning.Visibility = Visibility.Visible;
             }
             RefreshSelection();
@@ -164,7 +169,7 @@ internal sealed class SettingsWindow : Window
                 button.Background = Brush(selected ? Soft : Surface);
                 button.BorderBrush = Brush(selected ? Accent : Line);
                 tick.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
-                AutomationProperties.SetItemStatus(button, selected ? "Vybráno" : "");
+                AutomationProperties.SetItemStatus(button, selected ? Translate("Selected") : "");
             }
         }
 
@@ -175,10 +180,43 @@ internal sealed class SettingsWindow : Window
         };
     }
 
+    private void AddLanguage()
+    {
+        var warning = Wrap("", 13, Danger);
+        warning.Visibility = Visibility.Collapsed;
+        warning.Margin = new(0, 7, 0, 0);
+        var options = Row(LanguageButton("Čeština", AppLanguage.Czech), LanguageButton("English", AppLanguage.English));
+        options.Margin = new(0, 7, 0, 0);
+        AddCard(Stack(Text(Translate("Language"), 16, Ink, true), options, warning));
+
+        Button LanguageButton(string label, AppLanguage language)
+        {
+            var selected = state.Preferences.Language == language;
+            var button = Button(label, () => Select(language), selected ? Soft : Surface, selected ? Accent : Ink, stroke: Line);
+            button.Margin = new(0, 0, 6, 0);
+            AutomationProperties.SetItemStatus(button, selected ? Translate("Selected") : "");
+            return button;
+        }
+
+        void Select(AppLanguage language)
+        {
+            if (state.Preferences.Language == language) return;
+            try { state.SetLanguage(language); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warning.Text = Translate("SaveLanguageFailed");
+                warning.Visibility = Visibility.Visible;
+                return;
+            }
+            notice = null;
+            Render();
+        }
+    }
+
     private void AddWorkHours()
     {
-        var start = TimeField("Začátek pracovního dne", state.Preferences.WorkStartMinutes);
-        var end = TimeField("Konec pracovního dne", state.Preferences.WorkEndMinutes);
+        var start = TimeField(Translate("StartOfWorkDay"), state.Preferences.WorkStartMinutes);
+        var end = TimeField(Translate("EndOfWorkDay"), state.Preferences.WorkEndMinutes);
         var hours = Columns(Fill, new GridLength(12), Fill);
         hours.Margin = new(0, 10, 0, 0);
         Put(hours, start.Field, 0);
@@ -186,29 +224,29 @@ internal sealed class SettingsWindow : Window
 
         var weekends = new CheckBox
         {
-            Content = Text("Skrýt víkendy v týdenním přehledu", 14),
+            Content = Text(Translate("HideWeekends"), 14),
             IsChecked = state.Preferences.HideWeekends, Margin = new(0, 12, 0, 0)
         };
         var feedback = Wrap("", 13, Muted);
         feedback.Margin = new(0, 8, 0, 0);
         feedback.Visibility = Visibility.Collapsed;
-        var save = Button("Uložit pracovní hodiny", Save, AccentFill, OnAccent);
+        var save = Button(Translate("SaveWorkHours"), Save, AccentFill, OnAccent);
         save.HorizontalAlignment = HorizontalAlignment.Left;
         save.Margin = new(0, 12, 0, 0);
-        AddCard(Stack(Text("Pracovní hodiny", 16, Ink, true),
-            Wrap("Časová osa se otevírá na začátku pracovního dne. Hodiny mimo tento rozsah jsou podbarvené.", 13, Muted),
+        AddCard(Stack(Text(Translate("WorkHours"), 16, Ink, true),
+            Wrap(Translate("WorkingHoursDescription"), 13, Muted),
             hours, weekends, save, feedback));
 
         void Save()
         {
             if (!TryReadTime(start.Input.Text, out var from) || !TryReadTime(end.Input.Text, out var to))
             {
-                ShowFeedback("Zadejte časy ve formátu HH:mm.", Danger);
+                ShowFeedback(Translate("EnterHoursAndMinutes"), Danger);
                 return;
             }
             if (!UserSettings.ValidWorkHours(from, to))
             {
-                ShowFeedback("Konec pracovního dne musí být později než začátek.", Danger);
+                ShowFeedback(Translate("WorkingHoursEndBeforeStart"), Danger);
                 return;
             }
             try
@@ -216,11 +254,11 @@ internal sealed class SettingsWindow : Window
                 state.SetWorkHours(from, to, weekends.IsChecked == true);
                 start.Input.Text = FormatTime(from);
                 end.Input.Text = FormatTime(to);
-                ShowFeedback("Pracovní hodiny jsou uložené.", Muted);
+                ShowFeedback(Translate("WorkHoursSaved"), Muted);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                ShowFeedback("Pracovní hodiny se nepodařilo uložit.", Danger);
+                ShowFeedback(Translate("SaveWorkHoursFailed"), Danger);
             }
         }
 
@@ -253,7 +291,7 @@ internal sealed class SettingsWindow : Window
 
     private void AddPlanning()
     {
-        const string label = "Výchozí délka úkolu (min)";
+        var label = Translate("DefaultTaskDuration");
         var minutes = PreferencesInput(label, state.Preferences.TaskDurationMinutes.ToString(CultureInfo.CurrentCulture));
         minutes.Width = 105;
         minutes.HorizontalAlignment = HorizontalAlignment.Left;
@@ -261,17 +299,17 @@ internal sealed class SettingsWindow : Window
         feedback.Margin = new(0, 8, 0, 0);
         feedback.Visibility = Visibility.Collapsed;
         minutes.TextChanged += (_, _) => feedback.Visibility = Visibility.Collapsed;
-        var save = Button("Uložit délku", Save, AccentFill, OnAccent);
+        var save = Button(Translate("SaveDuration"), Save, AccentFill, OnAccent);
         save.HorizontalAlignment = HorizontalAlignment.Left;
         save.Margin = new(0, 12, 0, 0);
         AddCard(Stack(Text(label, 16, Ink, true),
-            Wrap("Použije se při přetažení úkolu bez vlastní délky na časovou osu.", 13, Muted),
+            Wrap(Translate("DefaultDurationDescription"), 13, Muted),
             minutes, save, feedback));
 
-        const string completedLabel = "Zobrazovat dokončené úkoly v kalendáři";
+        var completedLabel = Translate("ShowCompletedTasks");
         var completed = new CheckBox { Content = Text(completedLabel, 14), IsChecked = state.Preferences.ShowCompletedTasks };
         AutomationProperties.SetName(completed, completedLabel);
-        var completedError = Wrap("Nastavení dokončených úkolů se nepodařilo uložit.", 13, Danger);
+        var completedError = Wrap(Translate("SaveCompletedVisibilityFailed"), 13, Danger);
         completedError.Visibility = Visibility.Collapsed;
         completedError.Margin = new(0, 7, 0, 0);
         completed.Click += (_, _) =>
@@ -293,18 +331,18 @@ internal sealed class SettingsWindow : Window
         {
             if (!int.TryParse(minutes.Text, out var value) || !UserSettings.ValidTaskDuration(value))
             {
-                ShowFeedback($"Zadejte celé číslo od 1 do {UserSettings.MaxTaskMinutes} minut.", Danger);
+                ShowFeedback(Translate("ValidDurationRange", UserSettings.MaxTaskMinutes), Danger);
                 return;
             }
             try
             {
                 state.SetTaskDuration(value);
                 minutes.Text = value.ToString(CultureInfo.CurrentCulture);
-                ShowFeedback("Výchozí délka je uložená.", Muted);
+                ShowFeedback(Translate("DefaultDurationSaved"), Muted);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                ShowFeedback("Výchozí délku se nepodařilo uložit.", Danger);
+                ShowFeedback(Translate("SaveDefaultDurationFailed"), Danger);
             }
         }
 
@@ -332,48 +370,48 @@ internal sealed class SettingsWindow : Window
 
         var directGoogle = GoogleCalendar.HasBundledClient;
         var googleDescription = state.HasGoogle ? state.GoogleAuthorization?.CanWrite == true
-                ? "Účet je připojený pro čtení i úpravy událostí."
-                : "Účet je připojený pro čtení. Pro vytváření a přesouvání událostí povolte úpravy."
-            : directGoogle ? "Přihlaste se v prohlížeči a povolte čtení kalendářů a událostí."
-            : "Tato verze potřebuje soubor JSON klienta OAuth. Po jeho výběru se přihlásíte v prohlížeči.";
-        var google = Stack(Text("Google Kalendář", 16, Ink, true), Wrap(googleDescription, 13, Muted));
+                ? Translate("GoogleConnectedReadWrite")
+                : Translate("GoogleConnectedReadOnly")
+            : directGoogle ? Translate("GoogleSignInDescription")
+            : Translate("GoogleClientJsonDescription");
+        var google = Stack(Text(Translate("GoogleCalendar"), 16, Ink, true), Wrap(googleDescription, 13, Muted));
         var googleButtons = directGoogle
-            ? Row(Button("Přihlásit přes Google", () => ConnectGoogle(null, state.GoogleAuthorization?.CanWrite == true), AccentFill, OnAccent))
-            : Row(Button("Vybrat soubor JSON", PickGoogleClient, AccentFill, OnAccent),
+            ? Row(Button(Translate("SignInWithGoogle"), () => ConnectGoogle(null, state.GoogleAuthorization?.CanWrite == true), AccentFill, OnAccent))
+            : Row(Button(Translate("ChooseJsonFile"), PickGoogleClient, AccentFill, OnAccent),
                 Button("Google Cloud", () => OpenLink(this, "https://console.cloud.google.com/auth/clients"), Backdrop));
         if (state.HasGoogle)
         {
             if (state.GoogleAuthorization?.CanWrite == false)
-                googleButtons.Children.Add(Button("Povolit úpravy", () => ConnectGoogle(null, true), Soft, Accent));
-            googleButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
+                googleButtons.Children.Add(Button(Translate("AllowEditing"), () => ConnectGoogle(null, true), Soft, Accent));
+            googleButtons.Children.Add(Button(Translate("Disconnect"), () => _ = RunAsync(_ =>
             {
                 state.SetGoogle(null);
                 return Task.CompletedTask;
-            }, "Google Kalendář byl odpojen."), Backdrop));
+            }, Translate("GoogleDisconnected")), Backdrop));
         }
         googleButtons.Margin = new(0, 9, 0, 0);
         google.Children.Add(googleButtons);
         AddCard(google);
 
         var todoist = Stack(Text("Todoist", 16, Ink, true),
-            Wrap(state.HasTodoist ? "Účet je uložený. Odškrtnutí se zapisuje do Todoistu."
-                : "Zadejte svůj API token z nastavení Todoistu.", 13, Muted));
+            Wrap(state.HasTodoist ? Translate("TodoistConnectedDescription")
+                : Translate("EnterTodoistToken"), 13, Muted));
         var token = new PasswordBox
         {
             Margin = new(0, 8, 0, 0), Padding = new(6), FontSize = 14, Background = Brush(Backdrop),
             Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
         };
-        AutomationProperties.SetName(token, "API token Todoistu");
+        AutomationProperties.SetName(token, Translate("TodoistApiToken"));
         todoist.Children.Add(token);
         var todoistButtons = Row(
-            Button(state.HasTodoist ? "Uložit nový token" : "Připojit Todoist", () => ConnectTodoist(token), AccentFill, OnAccent),
-            Button("Otevřít nastavení", () => OpenLink(this, "https://app.todoist.com/app/settings/integrations/developer"), Backdrop));
+            Button(state.HasTodoist ? Translate("SaveNewToken") : Translate("ConnectTodoist"), () => ConnectTodoist(token), AccentFill, OnAccent),
+            Button(Translate("OpenSettings"), () => OpenLink(this, "https://app.todoist.com/app/settings/integrations/developer"), Backdrop));
         if (state.HasTodoist)
-            todoistButtons.Children.Add(Button("Odpojit", () => _ = RunAsync(_ =>
+            todoistButtons.Children.Add(Button(Translate("Disconnect"), () => _ = RunAsync(_ =>
             {
                 state.SetTodoist(null);
                 return Task.CompletedTask;
-            }, "Todoist byl odpojen."), Backdrop));
+            }, Translate("TodoistDisconnected")), Backdrop));
         todoistButtons.Margin = new(0, 9, 0, 0);
         todoist.Children.Add(todoistButtons);
         AddCard(todoist);
@@ -391,7 +429,7 @@ internal sealed class SettingsWindow : Window
     {
         var picker = new OpenFileDialog
         {
-            Title = "Klient OAuth z Google Cloud",
+            Title = Translate("ChooseGoogleOAuthClient"),
             Filter = "JSON (*.json)|*.json",
             CheckFileExists = true
         };
@@ -405,7 +443,7 @@ internal sealed class SettingsWindow : Window
             var account = await GoogleCalendar.ConnectAsync(jsonFile, cancel, write, state.GoogleAuthorization);
             cancel.ThrowIfCancellationRequested();
             state.SetGoogle(account);
-        }, "Google Kalendář byl připojen.", "Dokončete přihlášení v prohlížeči.");
+        }, Translate("GoogleConnected"), Translate("FinishSignInInBrowser"));
     }
 
     private void ConnectTodoist(PasswordBox box)
@@ -414,7 +452,7 @@ internal sealed class SettingsWindow : Window
         box.Clear();
         if (token.Length == 0 || token.Contains('\n') || token.Contains('\r'))
         {
-            notice = "Vložte platný API token.";
+            notice = Translate("EnterValidToken");
             error = true;
             Render();
             return;
@@ -424,7 +462,7 @@ internal sealed class SettingsWindow : Window
             var tasks = await new Todoist(token).LoadAsync(cancel);
             cancel.ThrowIfCancellationRequested();
             state.SetTodoist(token, tasks);
-        }, "Todoist byl připojen.", "Ověřuji přístup k Todoistu…");
+        }, Translate("TodoistConnected"), Translate("CheckingTodoistAccess"));
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> work, string success, string? pending = null)

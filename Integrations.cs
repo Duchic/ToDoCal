@@ -15,6 +15,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal static class Api
@@ -40,10 +42,10 @@ internal static class Api
         if (response.IsSuccessStatusCode) return;
         var explanation = response.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "Připojte účet znovu.",
-            HttpStatusCode.Forbidden => "Zkontrolujte oprávnění účtu a nastavení služby.",
-            HttpStatusCode.TooManyRequests => "Služba omezila počet požadavků. Zkuste to později.",
-            _ => "Požadavek se nezdařil."
+            HttpStatusCode.Unauthorized => Translate("ReconnectAccount"),
+            HttpStatusCode.Forbidden => Translate("CheckAccountPermissions"),
+            HttpStatusCode.TooManyRequests => Translate("RequestRateLimited"),
+            _ => Translate("RequestFailed")
         };
         throw new HttpRequestException($"{provider} · {explanation} ({(int)response.StatusCode})",
             null, response.StatusCode);
@@ -81,12 +83,12 @@ internal static class Api
     public static string UserError(Exception exception) => exception switch
     {
         HttpRequestException { StatusCode: not null } => exception.Message,
-        HttpRequestException => "Připojení ke službě se nezdařilo. Zkontrolujte internet.",
-        OperationCanceledException => "Požadavek vypršel nebo byl zrušen.",
-        IOException => "Přenos dat nebo čtení souboru se nezdařilo.",
-        JsonException => "Data mají neočekávaný formát.",
+        HttpRequestException => Translate("ServiceConnectionFailed"),
+        OperationCanceledException => Translate("RequestExpiredOrCancelled"),
+        IOException => Translate("FileOrTransferFailed"),
+        JsonException => Translate("UnexpectedDataFormat"),
         InvalidOperationException => exception.Message,
-        _ => "Požadavek se nepodařilo dokončit."
+        _ => Translate("RequestCouldNotComplete")
     };
 }
 
@@ -165,7 +167,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
     private static Entry? ReadTask(JsonElement item, IReadOnlyDictionary<string, AgendaGroup> projects)
     {
         if (item.Field("id") is not { } id) return null;
-        var title = item.Field("content") ?? "Úkol";
+        var title = item.Field("content") ?? Translate("Task");
         var groupId = item.Field("project_id") ?? "";
         var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
         var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
@@ -250,7 +252,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
                 args["due"] = updatedDue;
             }
             else if (currentDue.Flag("is_recurring"))
-                throw new InvalidOperationException("Opakovaný úkol si musí ponechat termín.");
+                throw new InvalidOperationException(Translate("RecurringTaskRequiresDate"));
             else if (original is not null) args["due"] = null;
         }
 
@@ -270,7 +272,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         if (original is not null) return original.Id;
         if (json.RootElement.TryGetProperty("temp_id_mapping", out var mapping) && mapping.Field(draft.Id) is { } id)
             return id;
-        throw new InvalidOperationException("Todoist nepotvrdil identifikátor vytvořeného úkolu. Obnovte přehled.");
+        throw new InvalidOperationException(Translate("MissingCreatedTaskId"));
     }
 
     public async Task MoveAsync(Entry original, Entry target, CancellationToken cancel)
@@ -288,7 +290,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             token, "Todoist", cancel);
         if (original.Version is { } version && fresh.RootElement.Field("updated_at") is { } currentVersion &&
             currentVersion != version)
-            throw new InvalidOperationException("Úkol se mezitím změnil. Obnovte přehled a otevřete ho znovu.");
+            throw new InvalidOperationException(Translate("TaskChangedSinceLoaded"));
         return fresh.RootElement.Clone();
     }
 
@@ -312,8 +314,8 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         var premiumOnly = status.ValueKind == JsonValueKind.Object && status.TryGetProperty(commandId, out var error) &&
             error.Field("error_tag") == "PREMIUM_ONLY";
         json.Dispose();
-        throw new InvalidOperationException(premiumOnly ? "Tato funkce vyžaduje odpovídající tarif Todoistu."
-            : "Todoist změnu nepřijal. Zkontrolujte zadané údaje a oprávnění v projektu.");
+        throw new InvalidOperationException(premiumOnly ? Translate("TodoistPlanRequired")
+            : Translate("TodoistRejectedChange"));
     }
 
     public async Task CompleteAsync(string id, CancellationToken cancel)
@@ -351,16 +353,16 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         {
             using var configuration = jsonFile is null
                 ? typeof(GoogleCalendar).Assembly.GetManifestResourceStream(BundledClient)
-                    ?? throw new InvalidOperationException("V této verzi chybí konfigurace přihlášení ke Googlu.")
+                    ?? throw new InvalidOperationException(Translate("MissingGoogleLoginConfiguration"))
                 : File.OpenRead(jsonFile);
             using var json = await JsonDocument.ParseAsync(configuration, cancellationToken: cancel);
             if (!json.RootElement.TryGetProperty("installed", out var installed))
-                throw new InvalidOperationException("Vyberte soubor JSON klienta OAuth typu Aplikace pro počítače.");
+                throw new InvalidOperationException(Translate("SelectDesktopClientJson"));
             id = installed.Field("client_id");
             secret = installed.Field("client_secret");
         }
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret))
-            throw new InvalidOperationException("V konfiguraci Google chybí údaje desktopového klienta.");
+            throw new InvalidOperationException(Translate("MissingGoogleClientDetails"));
 
         var state = RandomValue();
         var verifier = RandomValue();
@@ -388,11 +390,11 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
             if (!granted.Contains(CalendarListScope) ||
                 !(granted.Contains(EditEventsScope) || !write && granted.Contains(EventsScope)))
                 throw new InvalidOperationException(write
-                    ? "V prohlížeči povolte čtení seznamu kalendářů a úpravy událostí."
-                    : "V prohlížeči povolte čtení seznamu kalendářů i událostí.");
+                    ? Translate("GrantCalendarWriteAccess")
+                    : Translate("GrantCalendarReadAccess"));
         }
         var refresh = tokens.RootElement.Field("refresh_token") ??
-            throw new InvalidOperationException("Google nevydal obnovovací token. Zkuste připojení zopakovat.");
+            throw new InvalidOperationException(Translate("GoogleDidNotReturnRefreshToken"));
         return new(id, secret, refresh, write);
     }
 
@@ -431,15 +433,15 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
                 var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
                 if (query["state"] != state)
                 {
-                    await ReplyAsync(stream, "400 Bad Request", "Neplatné přihlášení.", deadline.Token);
+                    await ReplyAsync(stream, "400 Bad Request", Translate("InvalidSignIn"), deadline.Token);
                     continue;
                 }
                 if (query["code"] is not { Length: > 0 } code)
                 {
-                    await ReplyAsync(stream, "400 Bad Request", "Přihlášení bylo odmítnuto.", deadline.Token);
-                    throw new InvalidOperationException("Google nepovolil přístup ke kalendáři.");
+                    await ReplyAsync(stream, "400 Bad Request", Translate("SignInDenied"), deadline.Token);
+                    throw new InvalidOperationException(Translate("GoogleDeniedCalendarAccess"));
                 }
-                await ReplyAsync(stream, "200 OK", "Přihlášení proběhlo. Vraťte se do ToDoCal.", deadline.Token);
+                await ReplyAsync(stream, "200 OK", Translate("ReturnToAppAfterSignIn"), deadline.Token);
                 return code;
             }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { }
@@ -465,7 +467,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         using var content = new FormUrlEncodedContent(arguments);
         using var response = await http.PostAsync(TokenUrl, content, cancel);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
-            throw new HttpRequestException("Google · Přihlášení vypršelo nebo bylo odmítnuto. Připojte účet znovu.",
+            throw new HttpRequestException(Translate("GoogleSignInExpired"),
                 null, response.StatusCode);
         Api.Check(response, "Google");
         await using var stream = await response.Content.ReadAsStreamAsync(cancel);
@@ -511,7 +513,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         await ForEachAsync("users/me/calendarList", new() { ["minAccessRole"] = "reader", ["showHidden"] = "true" }, token, item =>
         {
             if (item.Field("id") is not { } id) return;
-            calendars.Add(new(id, item.Field("summaryOverride") ?? item.Field("summary") ?? "Google Kalendář",
+            calendars.Add(new(id, item.Field("summaryOverride") ?? item.Field("summary") ?? Translate("GoogleCalendar"),
                 item.Flag("selected"), item.Field("accessRole") is "owner" or "writer",
                 item.Field("backgroundColor"), item.Flag("primary")));
         }, cancel);
@@ -542,7 +544,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
                     var from = date ?? start.Field("dateTime");
                     var to = end.Field("date") ?? end.Field("dateTime");
                     if (from is null || to is null) return;
-                    events.Add(new(calendar.Id + "/" + id, item.Field("summary") ?? "Událost",
+                    events.Add(new(calendar.Id + "/" + id, item.Field("summary") ?? Translate("Event"),
                         calendar.Name, Api.ParseDate(from), Api.ParseDate(to), date is not null,
                         Color: calendar.Color, Location: item.Field("location"), Notes: item.Field("description"),
                         Url: item.Field("htmlLink"), GroupId: calendar.Id, RemoteId: id, Version: item.Field("etag"),
@@ -558,7 +560,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
 
     public async Task<string?> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)
     {
-        if (!account.CanWrite) throw new InvalidOperationException("V nastavení povolte úpravy událostí Google.");
+        if (!account.CanWrite) throw new InvalidOperationException(Translate("EnableCalendarEditingInSettings"));
         var token = await GetTokenAsync(cancel);
         var creating = original is null;
         var path = BaseUrl + $"calendars/{Uri.EscapeDataString(draft.GroupId!)}/events";
@@ -584,7 +586,7 @@ internal sealed class GoogleCalendar(GoogleAccount account, HttpClient? http = n
         if (original?.Version is { } etag) request.Headers.TryAddWithoutValidation("If-Match", etag);
         using var response = await client.SendAsync(request, cancel);
         if (response.StatusCode == HttpStatusCode.PreconditionFailed)
-            throw new InvalidOperationException("Událost se mezitím změnila. Obnovte přehled a otevřete ji znovu.");
+            throw new InvalidOperationException(Translate("EventChangedSinceLoaded"));
         if (creating && response.StatusCode == HttpStatusCode.Conflict)
         {
             using var existing = await Api.GetAsync(client, path + "/" + draft.Id, token, "Google", cancel);

@@ -1,0 +1,1090 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="AccentColour" xml:space="preserve">
+    <value>Accent colour</value>
+  </data>
+  <data name="Accounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="ActiveView" xml:space="preserve">
+    <value>Active view</value>
+  </data>
+  <data name="AddDeadline" xml:space="preserve">
+    <value>Add deadline…</value>
+  </data>
+  <data name="AddEvent" xml:space="preserve">
+    <value>+ Event</value>
+  </data>
+  <data name="AddTask" xml:space="preserve">
+    <value>+ Task</value>
+  </data>
+  <data name="AddTaskButton" xml:space="preserve">
+    <value>Add task</value>
+  </data>
+  <data name="AddTodoistTask" xml:space="preserve">
+    <value>Add a Todoist task</value>
+  </data>
+  <data name="AddWorkBlock" xml:space="preserve">
+    <value>Add work block</value>
+  </data>
+  <data name="AddWorkBlockMenu" xml:space="preserve">
+    <value>Add work block…</value>
+  </data>
+  <data name="AgendaCounts" xml:space="preserve">
+    <value>Events: {0} · Tasks: {1}</value>
+  </data>
+  <data name="AllDay" xml:space="preserve">
+    <value>All day</value>
+  </data>
+  <data name="AllowEditing" xml:space="preserve">
+    <value>Allow editing</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="BatchMoveAlreadyRunning" xml:space="preserve">
+    <value>A bulk move is already in progress.</value>
+  </data>
+  <data name="BatchMoveComplete" xml:space="preserve">
+    <value>Move complete ({0}).</value>
+  </data>
+  <data name="BatchMovePartial" xml:space="preserve">
+    <value>Moved {0} of {1}. {2}</value>
+  </data>
+  <data name="Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Calendar" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CancelConnecting" xml:space="preserve">
+    <value>Cancel connection</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CloseTaskPlanning" xml:space="preserve">
+    <value>Close the task planning panel</value>
+  </data>
+  <data name="Collapsed" xml:space="preserve">
+    <value>Collapsed</value>
+  </data>
+  <data name="CollapseSource" xml:space="preserve">
+    <value>Collapse {0}</value>
+  </data>
+  <data name="ColourMode" xml:space="preserve">
+    <value>Colour mode</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="CompletedCountSuffix" xml:space="preserve">
+    <value> · Completed: {0}</value>
+  </data>
+  <data name="CompletedTask" xml:space="preserve">
+    <value>Completed: {0}</value>
+  </data>
+  <data name="CompletedWithTick" xml:space="preserve">
+    <value>✓ Completed</value>
+  </data>
+  <data name="CompleteTaskFailed" xml:space="preserve">
+    <value>Could not complete the task. </value>
+  </data>
+  <data name="CompleteWholeTask" xml:space="preserve">
+    <value>Complete entire task</value>
+  </data>
+  <data name="ConnectAccount" xml:space="preserve">
+    <value>Connect account</value>
+  </data>
+  <data name="ConnectAccountInSettings" xml:space="preserve">
+    <value>Connect the relevant account in Settings.</value>
+  </data>
+  <data name="ConnectGoogleFromMainWindow" xml:space="preserve">
+    <value>Connect Google Calendar from the main window.</value>
+  </data>
+  <data name="ConnectTodoist" xml:space="preserve">
+    <value>Connect Todoist</value>
+  </data>
+  <data name="ConnectTodoistFromMainWindow" xml:space="preserve">
+    <value>Connect Todoist from the main window.</value>
+  </data>
+  <data name="ConnectTodoistInSettings" xml:space="preserve">
+    <value>Connect Todoist in Settings.</value>
+  </data>
+  <data name="CredentialManagerAccessFailed" xml:space="preserve">
+    <value>Could not access Windows Credential Manager.</value>
+  </data>
+  <data name="CurrentSection" xml:space="preserve">
+    <value>Current section</value>
+  </data>
+  <data name="DailyOverview" xml:space="preserve">
+    <value>Daily overview</value>
+  </data>
+  <data name="DarkTheme" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="DayMonthFormat" xml:space="preserve">
+    <value>d MMMM</value>
+  </data>
+  <data name="DayNumberFormat" xml:space="preserve">
+    <value>%d</value>
+  </data>
+  <data name="DayView" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="Deadline" xml:space="preserve">
+    <value>Deadline</value>
+  </data>
+  <data name="DeadlineRowLabel" xml:space="preserve">
+    <value>Due
+by</value>
+  </data>
+  <data name="DeadlineTooltip" xml:space="preserve">
+    <value>Due by {0} · {1} · {2}</value>
+  </data>
+  <data name="DefaultDurationDescription" xml:space="preserve">
+    <value>Used when you drag a task without a duration onto the timeline.</value>
+  </data>
+  <data name="DefaultDurationSaved" xml:space="preserve">
+    <value>Default duration saved.</value>
+  </data>
+  <data name="DefaultTaskDuration" xml:space="preserve">
+    <value>Default task duration (min)</value>
+  </data>
+  <data name="DemoAtlasProject" xml:space="preserve">
+    <value>Project Atlas</value>
+  </data>
+  <data name="DemoClientMeeting" xml:space="preserve">
+    <value>Client meeting</value>
+  </data>
+  <data name="DemoFocusTime" xml:space="preserve">
+    <value>Focus time</value>
+  </data>
+  <data name="DemoHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="DemoImplementationSection" xml:space="preserve">
+    <value>Implementation</value>
+  </data>
+  <data name="DemoLunchWithPetra" xml:space="preserve">
+    <value>Lunch with Petra</value>
+  </data>
+  <data name="DemoMaterialsLabel" xml:space="preserve">
+    <value>materials</value>
+  </data>
+  <data name="DemoMeetingLabel" xml:space="preserve">
+    <value>meeting</value>
+  </data>
+  <data name="DemoMeetingRoom" xml:space="preserve">
+    <value>Meeting room</value>
+  </data>
+  <data name="DemoMorningPlanning" xml:space="preserve">
+    <value>Morning planning</value>
+  </data>
+  <data name="DemoOrderGift" xml:space="preserve">
+    <value>Order a gift</value>
+  </data>
+  <data name="DemoPayInvoice" xml:space="preserve">
+    <value>Pay the invoice</value>
+  </data>
+  <data name="DemoPersonal" xml:space="preserve">
+    <value>Personal</value>
+  </data>
+  <data name="DemoPlanningSection" xml:space="preserve">
+    <value>Planning</value>
+  </data>
+  <data name="DemoPreparationLabel" xml:space="preserve">
+    <value>preparation</value>
+  </data>
+  <data name="DemoPrepareAgenda" xml:space="preserve">
+    <value>Prepare the agenda</value>
+  </data>
+  <data name="DemoReviewBudget" xml:space="preserve">
+    <value>Review the draft budget</value>
+  </data>
+  <data name="DemoRunInPark" xml:space="preserve">
+    <value>Run in the park</value>
+  </data>
+  <data name="DemoSendMaterials" xml:space="preserve">
+    <value>Send materials to the team</value>
+  </data>
+  <data name="DemoTeamCheckIn" xml:space="preserve">
+    <value>Team check-in</value>
+  </data>
+  <data name="DemoTeamLabel" xml:space="preserve">
+    <value>team</value>
+  </data>
+  <data name="DemoWeekendShopping" xml:space="preserve">
+    <value>Weekend shopping</value>
+  </data>
+  <data name="DemoWeeklyPlan" xml:space="preserve">
+    <value>Weekly plan</value>
+  </data>
+  <data name="DemoWeeklyReview" xml:space="preserve">
+    <value>Weekly review</value>
+  </data>
+  <data name="DemoWork" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DragTaskToCalendarDay" xml:space="preserve">
+    <value>Drag a task to a day on the calendar.</value>
+  </data>
+  <data name="DragTaskToTime" xml:space="preserve">
+    <value>Drag a task to the desired time.</value>
+  </data>
+  <data name="DragToResizeTask" xml:space="preserve">
+    <value>Drag to change the task duration</value>
+  </data>
+  <data name="DueBy" xml:space="preserve">
+    <value>Due by {0}</value>
+  </data>
+  <data name="DuplicateWorkBlock" xml:space="preserve">
+    <value>This task already has a work block at this time.</value>
+  </data>
+  <data name="DurationDays" xml:space="preserve">
+    <value>Duration in days</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>Duration in minutes</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="EditEvent" xml:space="preserve">
+    <value>Edit event</value>
+  </data>
+  <data name="EditingNotAvailable" xml:space="preserve">
+    <value>Editing is unavailable</value>
+  </data>
+  <data name="EditTask" xml:space="preserve">
+    <value>Edit task</value>
+  </data>
+  <data name="EditWorkBlock" xml:space="preserve">
+    <value>Edit work block</value>
+  </data>
+  <data name="EditWorkBlockInCalendar" xml:space="preserve">
+    <value>Edit the work block in the calendar.</value>
+  </data>
+  <data name="EditWorkBlockTime" xml:space="preserve">
+    <value>Edit block time…</value>
+  </data>
+  <data name="EnableCalendarEditingInSettings" xml:space="preserve">
+    <value>Allow editing Google Calendar events in Settings.</value>
+  </data>
+  <data name="EnableSampleData" xml:space="preserve">
+    <value>Enable sample data</value>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="EndOfWorkDay" xml:space="preserve">
+    <value>End of the workday</value>
+  </data>
+  <data name="EndTime" xml:space="preserve">
+    <value>End time</value>
+  </data>
+  <data name="EnterDurationUpToYear" xml:space="preserve">
+    <value>Enter a positive whole number for a duration of up to one year.</value>
+  </data>
+  <data name="EnterHoursAndMinutes" xml:space="preserve">
+    <value>Enter times in HH:mm format.</value>
+  </data>
+  <data name="EnterName" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="EnterOptionalDate" xml:space="preserve">
+    <value>Enter a date as dd/mm/yyyy or leave it blank.</value>
+  </data>
+  <data name="EnterTaskName" xml:space="preserve">
+    <value>Enter a task name.</value>
+  </data>
+  <data name="EnterTimeExample" xml:space="preserve">
+    <value>Enter a time in the format 09:30.</value>
+  </data>
+  <data name="EnterTodoistToken" xml:space="preserve">
+    <value>Enter your API token from Todoist settings.</value>
+  </data>
+  <data name="EnterValidBlockDate" xml:space="preserve">
+    <value>Enter a valid block date.</value>
+  </data>
+  <data name="EnterValidDate" xml:space="preserve">
+    <value>Enter a valid date.</value>
+  </data>
+  <data name="EnterValidToken" xml:space="preserve">
+    <value>Enter a valid API token.</value>
+  </data>
+  <data name="EnterValidWorkBlockDuration" xml:space="preserve">
+    <value>Enter a duration between 1 and 1440 minutes.</value>
+  </data>
+  <data name="EnterViewName" xml:space="preserve">
+    <value>Enter a name for the view.</value>
+  </data>
+  <data name="Event" xml:space="preserve">
+    <value>Event</value>
+  </data>
+  <data name="EventDetails" xml:space="preserve">
+    <value>Event details</value>
+  </data>
+  <data name="EventEndBeforeStart" xml:space="preserve">
+    <value>The event must end after it starts.</value>
+  </data>
+  <data name="EventChangedSinceLoaded" xml:space="preserve">
+    <value>The event has changed. Refresh the calendar and open it again.</value>
+  </data>
+  <data name="ExitFullScreen" xml:space="preserve">
+    <value>Exit full screen</value>
+  </data>
+  <data name="ExitToDoCal" xml:space="preserve">
+    <value>Exit ToDoCal</value>
+  </data>
+  <data name="Expanded" xml:space="preserve">
+    <value>Expanded</value>
+  </data>
+  <data name="ExpandSource" xml:space="preserve">
+    <value>Expand {0}</value>
+  </data>
+  <data name="FileOrTransferFailed" xml:space="preserve">
+    <value>Could not transfer data or read the file.</value>
+  </data>
+  <data name="FinishSignInInBrowser" xml:space="preserve">
+    <value>Finish signing in in your browser.</value>
+  </data>
+  <data name="FlexibleNumericDateFormat" xml:space="preserve">
+    <value>d/M/yyyy</value>
+  </data>
+  <data name="FridayShort" xml:space="preserve">
+    <value>Fr</value>
+  </data>
+  <data name="FullScreen" xml:space="preserve">
+    <value>Full screen</value>
+  </data>
+  <data name="FullWeekdayDateFormat" xml:space="preserve">
+    <value>dddd d MMMM yyyy</value>
+  </data>
+  <data name="GoogleCalendar" xml:space="preserve">
+    <value>Google Calendar</value>
+  </data>
+  <data name="GoogleCalendarDateRange" xml:space="preserve">
+    <value>Google Calendar · {0} – {1}</value>
+  </data>
+  <data name="GoogleCalendarErrorPrefix" xml:space="preserve">
+    <value>Google Calendar · </value>
+  </data>
+  <data name="GoogleCalendarField" xml:space="preserve">
+    <value>Google Calendar</value>
+  </data>
+  <data name="GoogleClientJsonDescription" xml:space="preserve">
+    <value>This version needs an OAuth client JSON file. Select it to sign in in your browser.</value>
+  </data>
+  <data name="GoogleConnected" xml:space="preserve">
+    <value>Google Calendar connected.</value>
+  </data>
+  <data name="GoogleConnectedReadOnly" xml:space="preserve">
+    <value>The account is connected with read access. Allow editing to create and move events.</value>
+  </data>
+  <data name="GoogleConnectedReadWrite" xml:space="preserve">
+    <value>The account is connected with permission to read and edit events.</value>
+  </data>
+  <data name="GoogleDeniedCalendarAccess" xml:space="preserve">
+    <value>Google did not grant access to the calendar.</value>
+  </data>
+  <data name="GoogleDidNotReturnRefreshToken" xml:space="preserve">
+    <value>Google did not return a refresh token. Try connecting again.</value>
+  </data>
+  <data name="GoogleDisconnected" xml:space="preserve">
+    <value>Google Calendar disconnected.</value>
+  </data>
+  <data name="GoogleSignInDescription" xml:space="preserve">
+    <value>Sign in in your browser and allow ToDoCal to read calendars and events.</value>
+  </data>
+  <data name="GoogleSignInExpired" xml:space="preserve">
+    <value>Google · Sign-in expired or was denied. Reconnect your account.</value>
+  </data>
+  <data name="GoToDay" xml:space="preserve">
+    <value>Go to day</value>
+  </data>
+  <data name="GrantCalendarReadAccess" xml:space="preserve">
+    <value>In the browser, allow reading calendars and events.</value>
+  </data>
+  <data name="GrantCalendarWriteAccess" xml:space="preserve">
+    <value>In the browser, allow reading the calendar list and editing events.</value>
+  </data>
+  <data name="Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="HideWeekends" xml:space="preserve">
+    <value>Hide weekends in the week view</value>
+  </data>
+  <data name="ChangeDeadline" xml:space="preserve">
+    <value>Change ({0})…</value>
+  </data>
+  <data name="CheckAccountPermissions" xml:space="preserve">
+    <value>Check your account permissions and service settings.</value>
+  </data>
+  <data name="CheckingTodoistAccess" xml:space="preserve">
+    <value>Checking access to Todoist…</value>
+  </data>
+  <data name="ChooseDate" xml:space="preserve">
+    <value>Choose date…</value>
+  </data>
+  <data name="ChooseGoogleOAuthClient" xml:space="preserve">
+    <value>OAuth client from Google Cloud</value>
+  </data>
+  <data name="ChooseJsonFile" xml:space="preserve">
+    <value>Choose JSON file</value>
+  </data>
+  <data name="ChooseSource" xml:space="preserve">
+    <value>Choose a calendar or project.</value>
+  </data>
+  <data name="ChooseSourceAndEnterName" xml:space="preserve">
+    <value>Choose a calendar or project and enter a name.</value>
+  </data>
+  <data name="InThreeDays" xml:space="preserve">
+    <value>In 3 days</value>
+  </data>
+  <data name="InvalidSignIn" xml:space="preserve">
+    <value>Invalid sign-in.</value>
+  </data>
+  <data name="ItemAlreadySaving" xml:space="preserve">
+    <value>This item is already being saved.</value>
+  </data>
+  <data name="ItemCannotBeEdited" xml:space="preserve">
+    <value>This item cannot be edited.</value>
+  </data>
+  <data name="Labels" xml:space="preserve">
+    <value>Labels · {0}</value>
+  </data>
+  <data name="LightTheme" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="LoadingAgenda" xml:space="preserve">
+    <value>Loading the calendar…</value>
+  </data>
+  <data name="LoadingEvents" xml:space="preserve">
+    <value>Loading events…</value>
+  </data>
+  <data name="LoadingSections" xml:space="preserve">
+    <value>Loading sections…</value>
+  </data>
+  <data name="LoadingTasks" xml:space="preserve">
+    <value>Loading tasks…</value>
+  </data>
+  <data name="LoadingTodoistProjects" xml:space="preserve">
+    <value>Loading Todoist projects…</value>
+  </data>
+  <data name="LoadSectionsFailed" xml:space="preserve">
+    <value>Could not load sections. </value>
+  </data>
+  <data name="Location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="LongDateFormat" xml:space="preserve">
+    <value>d MMMM yyyy</value>
+  </data>
+  <data name="MissingAppIcon" xml:space="preserve">
+    <value>The ToDoCal icon is missing.</value>
+  </data>
+  <data name="MissingCreatedTaskId" xml:space="preserve">
+    <value>Todoist did not return the new task ID. Refresh the calendar.</value>
+  </data>
+  <data name="MissingGoogleClientDetails" xml:space="preserve">
+    <value>The Google configuration is missing the desktop client details.</value>
+  </data>
+  <data name="MissingGoogleLoginConfiguration" xml:space="preserve">
+    <value>This version is missing the Google sign-in configuration.</value>
+  </data>
+  <data name="MondayShort" xml:space="preserve">
+    <value>Mo</value>
+  </data>
+  <data name="MonthView" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="MoveCount" xml:space="preserve">
+    <value>Move ({0}) ▾</value>
+  </data>
+  <data name="MoveItemFailed" xml:space="preserve">
+    <value>Could not move the item.</value>
+  </data>
+  <data name="MoveSelectedTasks" xml:space="preserve">
+    <value>Move selected tasks</value>
+  </data>
+  <data name="MoveTask" xml:space="preserve">
+    <value>Move task</value>
+  </data>
+  <data name="MoveTasks" xml:space="preserve">
+    <value>Move tasks</value>
+  </data>
+  <data name="MoveToProjectOrSection" xml:space="preserve">
+    <value>Move to project or section…</value>
+  </data>
+  <data name="MovingSelectedTasks" xml:space="preserve">
+    <value>Moving selected tasks…</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NewDate" xml:space="preserve">
+    <value>New date</value>
+  </data>
+  <data name="NewEvent" xml:space="preserve">
+    <value>New event</value>
+  </data>
+  <data name="NewItem" xml:space="preserve">
+    <value>New item</value>
+  </data>
+  <data name="NewTask" xml:space="preserve">
+    <value>New task</value>
+  </data>
+  <data name="NextDay" xml:space="preserve">
+    <value>Next day</value>
+  </data>
+  <data name="NextGoogleCalendarPeriod" xml:space="preserve">
+    <value>Next Google Calendar period</value>
+  </data>
+  <data name="NextMonth" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+  <data name="NextPeriod" xml:space="preserve">
+    <value>Next period</value>
+  </data>
+  <data name="NextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="NoAvailableTodoistProject" xml:space="preserve">
+    <value>No Todoist project is available.</value>
+  </data>
+  <data name="NoCalendarsLoaded" xml:space="preserve">
+    <value>No calendars loaded</value>
+  </data>
+  <data name="NoDate" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="NoEvents" xml:space="preserve">
+    <value>No events</value>
+  </data>
+  <data name="NoProjectsLoaded" xml:space="preserve">
+    <value>No projects loaded</value>
+  </data>
+  <data name="NoSearchResults" xml:space="preserve">
+    <value>No matching items.</value>
+  </data>
+  <data name="NoSection" xml:space="preserve">
+    <value>No section</value>
+  </data>
+  <data name="NoSpecificTime" xml:space="preserve">
+    <value>No specific time</value>
+  </data>
+  <data name="NoTasks" xml:space="preserve">
+    <value>No tasks</value>
+  </data>
+  <data name="NoTasksInTab" xml:space="preserve">
+    <value>There are no tasks in this tab.</value>
+  </data>
+  <data name="NoTime" xml:space="preserve">
+    <value>No time</value>
+  </data>
+  <data name="NoTodoistProjects" xml:space="preserve">
+    <value>No Todoist projects are available.</value>
+  </data>
+  <data name="NoWritableCalendar" xml:space="preserve">
+    <value>No calendar with editing access is available.</value>
+  </data>
+  <data name="NumericDateFormat" xml:space="preserve">
+    <value>dd/MM/yyyy</value>
+  </data>
+  <data name="OpenDetails" xml:space="preserve">
+    <value>Open details</value>
+  </data>
+  <data name="OpenInCalendar" xml:space="preserve">
+    <value>Open in Calendar</value>
+  </data>
+  <data name="OpenInTodoist" xml:space="preserve">
+    <value>Open in Todoist</value>
+  </data>
+  <data name="OpenLinkFailed" xml:space="preserve">
+    <value>Could not open the link in your default browser.</value>
+  </data>
+  <data name="OpenSettings" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="OpenToDoCal" xml:space="preserve">
+    <value>Open ToDoCal</value>
+  </data>
+  <data name="OpenToDoCalShortcut" xml:space="preserve">
+    <value>Open ToDoCal  ↗</value>
+  </data>
+  <data name="OptionalDate" xml:space="preserve">
+    <value>Date, optional</value>
+  </data>
+  <data name="OptionalDateHint" xml:space="preserve">
+    <value>For example, 18/12/2026. Leave blank for a task with no date.</value>
+  </data>
+  <data name="OptionalDateLabel" xml:space="preserve">
+    <value>Date · optional</value>
+  </data>
+  <data name="Orange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="Overdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="OverdueSince" xml:space="preserve">
+    <value>Overdue · {0}</value>
+  </data>
+  <data name="PanelClosed" xml:space="preserve">
+    <value>Panel closed</value>
+  </data>
+  <data name="PanelOpen" xml:space="preserve">
+    <value>Panel open</value>
+  </data>
+  <data name="PlannedTime" xml:space="preserve">
+    <value>Scheduled · {0}</value>
+  </data>
+  <data name="Planning" xml:space="preserve">
+    <value>Planning</value>
+  </data>
+  <data name="PreviousDay" xml:space="preserve">
+    <value>Previous day</value>
+  </data>
+  <data name="PreviousGoogleCalendarPeriod" xml:space="preserve">
+    <value>Previous Google Calendar period</value>
+  </data>
+  <data name="PreviousMonth" xml:space="preserve">
+    <value>Previous month</value>
+  </data>
+  <data name="PreviousPeriod" xml:space="preserve">
+    <value>Previous period</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="PriorityHigh" xml:space="preserve">
+    <value>P2 · High</value>
+  </data>
+  <data name="PriorityHighest" xml:space="preserve">
+    <value>P1 · Highest</value>
+  </data>
+  <data name="PriorityMedium" xml:space="preserve">
+    <value>P3 · Medium</value>
+  </data>
+  <data name="PriorityNormal" xml:space="preserve">
+    <value>P4 · Normal</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="Purple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="ReconnectAccount" xml:space="preserve">
+    <value>Reconnect the account.</value>
+  </data>
+  <data name="RecurringTaskRequiresDate" xml:space="preserve">
+    <value>A recurring task must have a scheduled date.</value>
+  </data>
+  <data name="RefreshShortcut" xml:space="preserve">
+    <value>Refresh (F5)</value>
+  </data>
+  <data name="RemoveDeadline" xml:space="preserve">
+    <value>Remove deadline</value>
+  </data>
+  <data name="RemoveView" xml:space="preserve">
+    <value>Remove view</value>
+  </data>
+  <data name="RemoveWorkBlock" xml:space="preserve">
+    <value>Remove work block</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="RenameView" xml:space="preserve">
+    <value>Rename view</value>
+  </data>
+  <data name="RequestCouldNotComplete" xml:space="preserve">
+    <value>Could not complete the request.</value>
+  </data>
+  <data name="RequestExpiredOrCancelled" xml:space="preserve">
+    <value>The request timed out or was cancelled.</value>
+  </data>
+  <data name="RequestFailed" xml:space="preserve">
+    <value>The request failed.</value>
+  </data>
+  <data name="RequestRateLimited" xml:space="preserve">
+    <value>The service rate limit was reached. Try again later.</value>
+  </data>
+  <data name="ResetZoom" xml:space="preserve">
+    <value>Reset timeline zoom</value>
+  </data>
+  <data name="Reschedule" xml:space="preserve">
+    <value>Reschedule</value>
+  </data>
+  <data name="RescheduleThisOccurrence" xml:space="preserve">
+    <value>The date change applies to this occurrence.</value>
+  </data>
+  <data name="ResizeTask" xml:space="preserve">
+    <value>Change duration for {0}</value>
+  </data>
+  <data name="ResizeTaskFailed" xml:space="preserve">
+    <value>Could not change the task duration.</value>
+  </data>
+  <data name="ResizeTaskInstructions" xml:space="preserve">
+    <value>Use the up and down arrow keys or drag the edge.</value>
+  </data>
+  <data name="ReturnToAppAfterSignIn" xml:space="preserve">
+    <value>You are signed in. Return to ToDoCal.</value>
+  </data>
+  <data name="Rose" xml:space="preserve">
+    <value>Rose</value>
+  </data>
+  <data name="SampleData" xml:space="preserve">
+    <value>Sample data</value>
+  </data>
+  <data name="SaturdayShort" xml:space="preserve">
+    <value>Sa</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SaveAppearanceFailed" xml:space="preserve">
+    <value>Could not save appearance settings.</value>
+  </data>
+  <data name="SaveCompletedVisibilityFailed" xml:space="preserve">
+    <value>Could not save completed task settings.</value>
+  </data>
+  <data name="SaveCompletionHistoryFailed" xml:space="preserve">
+    <value>The task is complete. Could not save its local history.</value>
+  </data>
+  <data name="SaveCurrentView" xml:space="preserve">
+    <value>Save current view</value>
+  </data>
+  <data name="SaveDefaultDurationFailed" xml:space="preserve">
+    <value>Could not save the default duration.</value>
+  </data>
+  <data name="SaveDuration" xml:space="preserve">
+    <value>Save duration</value>
+  </data>
+  <data name="SavedViews" xml:space="preserve">
+    <value>Saved views</value>
+  </data>
+  <data name="SaveNewToken" xml:space="preserve">
+    <value>Save new token</value>
+  </data>
+  <data name="SaveSourceFiltersFailed" xml:space="preserve">
+    <value>Could not save the calendar and project filters.</value>
+  </data>
+  <data name="SaveView" xml:space="preserve">
+    <value>Save view</value>
+  </data>
+  <data name="SaveViewChangesFailed" xml:space="preserve">
+    <value>Could not save changes to the view.</value>
+  </data>
+  <data name="SaveWorkBlocksFailed" xml:space="preserve">
+    <value>Could not save the work blocks.</value>
+  </data>
+  <data name="SaveWorkHours" xml:space="preserve">
+    <value>Save working hours</value>
+  </data>
+  <data name="SaveWorkHoursFailed" xml:space="preserve">
+    <value>Could not save working hours.</value>
+  </data>
+  <data name="SaveZoomFailed" xml:space="preserve">
+    <value>Could not save the zoom level.</value>
+  </data>
+  <data name="SavingItem" xml:space="preserve">
+    <value>Saving item…</value>
+  </data>
+  <data name="SavingTask" xml:space="preserve">
+    <value>Saving task…</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Task or event name</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>Search results</value>
+  </data>
+  <data name="SearchResultsTruncated" xml:space="preserve">
+    <value>Showing the first {0} results. Refine your search.</value>
+  </data>
+  <data name="SearchShortcut" xml:space="preserve">
+    <value>Search (Ctrl+K)</value>
+  </data>
+  <data name="SearchTitle" xml:space="preserve">
+    <value>Search · ToDoCal</value>
+  </data>
+  <data name="Section" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="SelectDesktopClientJson" xml:space="preserve">
+    <value>Select the JSON file for a Desktop app OAuth client.</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="SelectedDay" xml:space="preserve">
+    <value>Selected day</value>
+  </data>
+  <data name="SelectedTasksCount" xml:space="preserve">
+    <value>Selected tasks ({0})</value>
+  </data>
+  <data name="SelectMultiple" xml:space="preserve">
+    <value>Select multiple</value>
+  </data>
+  <data name="SelectTask" xml:space="preserve">
+    <value>Select task {0}</value>
+  </data>
+  <data name="SelectTasksForBatchMove" xml:space="preserve">
+    <value>Select the tasks to move together.</value>
+  </data>
+  <data name="ServiceConnectionFailed" xml:space="preserve">
+    <value>Could not connect to the service. Check your internet connection.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Settings · ToDoCal</value>
+  </data>
+  <data name="ShortDateFormat" xml:space="preserve">
+    <value>d MMM</value>
+  </data>
+  <data name="ShortWeekdayDateFormat" xml:space="preserve">
+    <value>ddd d MMM</value>
+  </data>
+  <data name="ShowCompletedTasks" xml:space="preserve">
+    <value>Show completed tasks in the calendar</value>
+  </data>
+  <data name="ShowMyData" xml:space="preserve">
+    <value>Show my data</value>
+  </data>
+  <data name="ScheduledDate" xml:space="preserve">
+    <value>Scheduled date</value>
+  </data>
+  <data name="ScheduledTaskDragHint" xml:space="preserve">
+    <value>
+Scheduled for {0}
+Drag to reschedule this task</value>
+  </data>
+  <data name="SignInDenied" xml:space="preserve">
+    <value>Sign-in was denied.</value>
+  </data>
+  <data name="SignInWithGoogle" xml:space="preserve">
+    <value>Sign in with Google</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="StartOfWorkDay" xml:space="preserve">
+    <value>Start of the workday</value>
+  </data>
+  <data name="SubtaskWillBecomeStandalone" xml:space="preserve">
+    <value>Moving this subtask will make it a standalone task.</value>
+  </data>
+  <data name="SundayShort" xml:space="preserve">
+    <value>Su</value>
+  </data>
+  <data name="Task" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="TaskAddedWithDate" xml:space="preserve">
+    <value>Task added for {0}.</value>
+  </data>
+  <data name="TaskAddedWithoutDate" xml:space="preserve">
+    <value>Task added without a date.</value>
+  </data>
+  <data name="TaskCannotBeScheduled" xml:space="preserve">
+    <value>This task can no longer be scheduled.</value>
+  </data>
+  <data name="TaskDetails" xml:space="preserve">
+    <value>Task details</value>
+  </data>
+  <data name="TaskChangedSinceLoaded" xml:space="preserve">
+    <value>The task has changed. Refresh the calendar and open it again.</value>
+  </data>
+  <data name="TaskName" xml:space="preserve">
+    <value>Task name</value>
+  </data>
+  <data name="TaskPlanning" xml:space="preserve">
+    <value>Task planning</value>
+  </data>
+  <data name="TaskPlanningCount" xml:space="preserve">
+    <value>Task planning ({0})</value>
+  </data>
+  <data name="TaskPlanningPanel" xml:space="preserve">
+    <value>Task planning panel</value>
+  </data>
+  <data name="TaskPriority" xml:space="preserve">
+    <value>Priority P{0}</value>
+  </data>
+  <data name="Tasks" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="Teal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="ThreeDayView" xml:space="preserve">
+    <value>3 days</value>
+  </data>
+  <data name="ThursdayShort" xml:space="preserve">
+    <value>Th</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="TimeInvalidDueToDaylightSaving" xml:space="preserve">
+    <value>This time does not exist due to the daylight saving time change.</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="TodoistAccountChanged" xml:space="preserve">
+    <value>The Todoist account has changed.</value>
+  </data>
+  <data name="TodoistApiToken" xml:space="preserve">
+    <value>Todoist API token</value>
+  </data>
+  <data name="TodoistConnected" xml:space="preserve">
+    <value>Todoist connected.</value>
+  </data>
+  <data name="TodoistConnectedDescription" xml:space="preserve">
+    <value>The account is connected. Task completions are saved to Todoist.</value>
+  </data>
+  <data name="TodoistConnectionChanged" xml:space="preserve">
+    <value>The Todoist connection has changed.</value>
+  </data>
+  <data name="TodoistDisconnected" xml:space="preserve">
+    <value>Todoist disconnected.</value>
+  </data>
+  <data name="TodoistNotConnected" xml:space="preserve">
+    <value>Todoist is not connected.</value>
+  </data>
+  <data name="TodoistPlanRequired" xml:space="preserve">
+    <value>This feature requires a Todoist plan that supports it.</value>
+  </data>
+  <data name="TodoistProject" xml:space="preserve">
+    <value>Todoist project</value>
+  </data>
+  <data name="TodoistRejectedChange" xml:space="preserve">
+    <value>Todoist rejected the change. Check the values and your project permissions.</value>
+  </data>
+  <data name="TodoistTaskPlanning" xml:space="preserve">
+    <value>Todoist task planning</value>
+  </data>
+  <data name="ToggleFullScreenShortcut" xml:space="preserve">
+    <value>Toggle full screen (F11)</value>
+  </data>
+  <data name="Tomorrow" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="TrayTitle" xml:space="preserve">
+    <value>ToDoCal · Daily overview</value>
+  </data>
+  <data name="TuesdayShort" xml:space="preserve">
+    <value>Tu</value>
+  </data>
+  <data name="UnexpectedDataFormat" xml:space="preserve">
+    <value>The data is in an unexpected format.</value>
+  </data>
+  <data name="UnscheduledTaskDragHint" xml:space="preserve">
+    <value>
+Drag to schedule this task</value>
+  </data>
+  <data name="UpdateTaskFailed" xml:space="preserve">
+    <value>Could not update the task.</value>
+  </data>
+  <data name="UpdateViewFilters" xml:space="preserve">
+    <value>Save current selection to this view</value>
+  </data>
+  <data name="UseSelectedDayAsDate" xml:space="preserve">
+    <value>Use the date from the daily overview</value>
+  </data>
+  <data name="ValidDurationRange" xml:space="preserve">
+    <value>Enter a whole number from 1 to {0} minutes.</value>
+  </data>
+  <data name="ViewName" xml:space="preserve">
+    <value>View name</value>
+  </data>
+  <data name="ViewNameAlreadyUsed" xml:space="preserve">
+    <value>Another view already uses this name.</value>
+  </data>
+  <data name="ViewOptions" xml:space="preserve">
+    <value>Options for “{0}”</value>
+  </data>
+  <data name="WednesdayShort" xml:space="preserve">
+    <value>We</value>
+  </data>
+  <data name="WeekdayDateFormat" xml:space="preserve">
+    <value>dddd d MMMM</value>
+  </data>
+  <data name="WeekView" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="WorkBlock" xml:space="preserve">
+    <value>Work block</value>
+  </data>
+  <data name="WorkBlockDate" xml:space="preserve">
+    <value>Block date</value>
+  </data>
+  <data name="WorkBlockDurationOutOfRange" xml:space="preserve">
+    <value>A block must last between 1 minute and 24 hours.</value>
+  </data>
+  <data name="WorkBlockUnavailable" xml:space="preserve">
+    <value>This work block is no longer available.</value>
+  </data>
+  <data name="WorkHours" xml:space="preserve">
+    <value>Working hours</value>
+  </data>
+  <data name="WorkHoursSaved" xml:space="preserve">
+    <value>Working hours saved.</value>
+  </data>
+  <data name="WorkingHoursDescription" xml:space="preserve">
+    <value>The timeline opens at the start of the workday. Hours outside this range are shaded.</value>
+  </data>
+  <data name="WorkingHoursEndBeforeStart" xml:space="preserve">
+    <value>The workday must end after it starts.</value>
+  </data>
+  <data name="WorkloadTooltip" xml:space="preserve">
+    <value>{0} · {1} h booked during working hours {2}–{3}</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>Zoom in on the timeline</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>Zoom out on the timeline</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="SaveLanguageFailed" xml:space="preserve">
+    <value>Could not save the language setting.</value>
+  </data>
+</root>

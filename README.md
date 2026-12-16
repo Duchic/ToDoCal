@@ -1,6 +1,6 @@
 # ToDoCal pro Windows
 
-Google Kalendář a Todoist v jednom českém desktopovém přehledu. Po prvním spuštění si lze vše vyzkoušet s ukázkovými daty.
+Google Kalendář a Todoist v jednom desktopovém přehledu s českým a anglickým rozhraním. Po prvním spuštění si lze vše vyzkoušet s ukázkovými daty.
 
 ## Spuštění
 
@@ -18,6 +18,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
 - **Ctrl+K** nebo **Hledat** otevře vyhledávání podle názvu v zobrazených kalendářích a projektech. Todoist zahrnuje i otevřené úkoly bez termínu. Pro události Google se prohledává dvanáct měsíců kolem vybraného dne a šipky přepínají období. Klávesou **Enter** otevřete detail, tlačítkem **Přejít na den** otevřete časovou osu položky s termínem.
 - Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim a samostatně vybrat **Barvu rozhraní**. Obě volby platí ihned a uloží se pro příští spuštění.
+- V **Nastavení → Vzhled → Jazyk** přepnete mezi **Češtinou** a **English**. Jazyk se změní ihned a uloží se pro příští spuštění.
 - V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
 - V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
@@ -30,6 +31,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Větší karty Todoistu na časové ose ukazují projekt, sekci a štítky podle dostupného místa. Úplné údaje jsou v detailu a v nápovědě po najetí na kartu.
 - Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. V měsíci se zvýrazní cílový den a zůstane původní čas. Na časové ose náhled ukazuje cílové místo a čas zarovnaný na čtvrthodinu. U opakované položky se přesune konkrétní výskyt.
 - Délku úkolu s konkrétním časem změníte tažením za úchyt u spodního okraje v krocích po pěti minutách. Během tahu vidíte nový konec. Klávesou **Esc** změnu zrušíte.
+- Jednorázový úkol Todoistu rozdělíte přes **Přidat pracovní blok** v detailu nebo v nabídce pravého tlačítka. ToDoCal převezme případný původní čas do prvního bloku. Každý blok má vlastní datum, čas a délku a lze ho přesunout, upravit nebo odebrat. Bloky se ukládají do ToDoCal na tomto počítači. Fajfka na kartě dokončí celý úkol.
 - Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
 - V levém panelu u **Uložených pohledů** klikněte na **+** a pojmenujte aktuální výběr. Pohled si zapamatuje kalendáře, projekty a zobrazení dokončených úkolů. Kliknutím na jeho název výběr obnovíte. Nabídka **⋯** umožňuje pohled aktualizovat, přejmenovat nebo odebrat.
 - Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.

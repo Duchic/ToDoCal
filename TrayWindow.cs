@@ -12,6 +12,8 @@ using System.Windows.Media;
 using Forms = System.Windows.Forms;
 using static ToDoCal.Ui;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal static class DesktopPlacement
@@ -89,7 +91,8 @@ internal sealed class TrayWindow : Window
         this.openAccounts = openAccounts;
         entryActions = new(this, state, dark: true);
         feed = new(state, Render);
-        Title = "ToDoCal · Denní přehled";
+        Title = Translate("TrayTitle");
+        Language = WindowLanguage;
         Width = 406;
         MaxHeight = 650;
         SizeToContent = SizeToContent.Height;
@@ -104,11 +107,11 @@ internal sealed class TrayWindow : Window
         DockPanel.SetDock(heading, Dock.Top);
         dock.Children.Add(heading);
         var actions = Columns(Fill, GridLength.Auto);
-        var open = Button("Otevřít ToDoCal  ↗", () => { Hide(); showMain(); }, DarkPanel, LightText, height: 32);
+        var open = Button(Translate("OpenToDoCalShortcut"), () => { Hide(); showMain(); }, DarkPanel, LightText, height: 32);
         open.HorizontalAlignment = HorizontalAlignment.Left;
         Put(actions, open, 0);
-        addTask = Button("+ Úkol", () => _ = OpenQuickAddAsync(), AccentFill, OnAccent,
-            "Přidat úkol do Todoistu", height: 32);
+        addTask = Button(Translate("AddTask"), () => _ = OpenQuickAddAsync(), AccentFill, OnAccent,
+            Translate("AddTodoistTask"), height: 32);
         Put(actions, addTask, 1);
         quickStatus.Margin = new(0, 0, 0, 7);
         quickStatus.Visibility = Visibility.Collapsed;
@@ -118,6 +121,19 @@ internal sealed class TrayWindow : Window
         dock.Children.Add(footer);
         Content = Box(dock, Dark, 13, new(16, 13, 16, 14), DarkLine);
         state.Changed += () => { if (shown) Render(); };
+        state.LanguageChanged += () =>
+        {
+            Title = Translate("TrayTitle");
+            Language = WindowLanguage;
+            open.Content = Text(Translate("OpenToDoCalShortcut"), 13, LightText, true);
+            AutomationProperties.SetName(open, Translate("OpenToDoCalShortcut"));
+            addTask.Content = Text(Translate("AddTask"), 13, OnAccent, true);
+            addTask.ToolTip = Translate("AddTodoistTask");
+            AutomationProperties.SetName(addTask, Translate("AddTodoistTask"));
+            feed.ClearError();
+            CloseQuickAdd();
+            SetQuickStatus(null);
+        };
         state.AccountsChanged += async () =>
         {
             CloseQuickAdd();
@@ -185,28 +201,29 @@ internal sealed class TrayWindow : Window
     {
         if (entryActions.IsMenuOpen) return;
         var day = focusDate;
-        var items = Agenda.ForDay(state.GetEntries(new(day, 1), feed.Events), day).ToList();
+        var items = Agenda.ForDay(state.CalendarItems(new(day, 1), feed.Events), day).ToList();
         var today = day == DateTime.Today;
         var top = Columns(Fill, GridLength.Auto);
         var caption = Stack(Text(Agenda.Capital(Agenda.Date(day, "dddd")), 11, LightSecondary, true),
-            Text(Agenda.Date(day, "d. MMMM"), 23, LightText, true));
+            Text(Agenda.Date(day, Translate("DayMonthFormat")), 23, LightText, true));
         Put(top, caption, 0);
         var navigation = Row(
-            Button("‹", () => Navigate(day.AddDays(-1)), DarkPanel, LightText, "Předchozí den", 29, new(7, 0, 7, 0), 16),
-            Button("Dnes", () => Navigate(DateTime.Today), DarkPanel, LightText, height: 29, padding: new(7, 0, 7, 0)),
-            Button("›", () => Navigate(day.AddDays(1)), DarkPanel, LightText, "Další den", 29, new(7, 0, 7, 0), 16));
+            Button("‹", () => Navigate(day.AddDays(-1)), DarkPanel, LightText, Translate("PreviousDay"), 29, new(7, 0, 7, 0), 16),
+            Button(Translate("Today"), () => Navigate(DateTime.Today), DarkPanel, LightText, height: 29, padding: new(7, 0, 7, 0)),
+            Button("›", () => Navigate(day.AddDays(1)), DarkPanel, LightText, Translate("NextDay"), 29, new(7, 0, 7, 0), 16));
         navigation.VerticalAlignment = VerticalAlignment.Center;
         Put(top, navigation, 1);
 
         var events = items.Where(x => !x.IsTask).ToArray();
         var tasks = items.Where(x => x.IsTask).ToList();
         if (today)
-            tasks.AddRange(state.Tasks.Where(x => x.Start is { } start && start.Date < day && !x.IsOn(day))
+            tasks.AddRange(state.Tasks.Where(x => x.Start is { } start && start.Date < day && !x.IsOn(day) &&
+                !tasks.Any(scheduled => scheduled.Id == x.Id))
                 .OrderBy(x => x.Start));
-        var body = Stack(Section("Kalendář", events.Length));
+        var body = Stack(Section(Translate("Calendar"), events.Length));
         if (events.Length == 0)
-            body.Children.Add(Empty(feed.Loading ? "Načítám události…" :
-                state.HasGoogle || state.Demo ? "Žádné události" : "Google Kalendář lze připojit v hlavním okně."));
+            body.Children.Add(Empty(feed.Loading ? Translate("LoadingEvents") :
+                state.HasGoogle || state.Demo ? Translate("NoEvents") : Translate("ConnectGoogleFromMainWindow")));
         var now = DateTime.Now;
         var nowDisplayed = false;
         foreach (var item in events)
@@ -223,11 +240,11 @@ internal sealed class TrayWindow : Window
         var separator = Rule(DarkLine);
         separator.Margin = new(0, 10, 0, 0);
         body.Children.Add(separator);
-        body.Children.Add(Section("Úkoly", tasks.Count));
+        body.Children.Add(Section(Translate("Tasks"), tasks.Count));
         foreach (var task in tasks) body.Children.Add(TaskRow(task, day));
         if (tasks.Count == 0)
-            body.Children.Add(Empty(state.LoadingTasks ? "Načítám úkoly…" :
-                state.HasTodoist || state.Demo ? "Žádné úkoly" : "Todoist lze připojit v hlavním okně."));
+            body.Children.Add(Empty(state.LoadingTasks ? Translate("LoadingTasks") :
+                state.HasTodoist || state.Demo ? Translate("NoTasks") : Translate("ConnectTodoistFromMainWindow")));
         foreach (var error in new[] { state.ActionError, feed.Error, state.TodoistError }.OfType<string>())
             body.Children.Add(Empty(error, "#FFADBC"));
         var scroll = Scroll(body);
@@ -255,22 +272,22 @@ internal sealed class TrayWindow : Window
         if (projects.Length == 0)
         {
             addTask.IsEnabled = false;
-            SetQuickStatus("Načítám projekty Todoistu…");
+            SetQuickStatus(Translate("LoadingTodoistProjects"));
             await state.ReloadTasksAsync();
             addTask.IsEnabled = true;
             if (!shown) return;
             projects = state.Projects.Where(project => project.Writable).ToArray();
             if (projects.Length == 0)
             {
-                SetQuickStatus(state.TodoistError ?? "Todoist nemá žádný dostupný projekt.", error: true);
+                SetQuickStatus(state.TodoistError ?? Translate("NoTodoistProjects"), error: true);
                 return;
             }
         }
 
         var id = Guid.NewGuid().ToString("N");
-        var title = QuickInput("Název úkolu");
-        var due = QuickInput("Termín, nepovinný");
-        due.ToolTip = "Například 18. 12. 2026. Prázdné pole znamená úkol bez termínu.";
+        var title = QuickInput(Translate("TaskName"));
+        var due = QuickInput(Translate("OptionalDate"));
+        due.ToolTip = Translate("OptionalDateHint");
         var project = new ComboBox
         {
             ItemsSource = projects, SelectedItem = projects.FirstOrDefault(x => x.Primary)
@@ -278,23 +295,23 @@ internal sealed class TrayWindow : Window
             FontSize = 13, MinHeight = 30, Background = Brush(Dark), Foreground = Brush(LightText),
             BorderBrush = Brush(DarkLine)
         };
-        AutomationProperties.SetName(project, "Projekt Todoistu");
+        AutomationProperties.SetName(project, Translate("TodoistProject"));
         var fields = Columns(Fill, new GridLength(8), new GridLength(133));
         fields.Margin = new(0, 8, 0, 0);
-        Put(fields, Stack(QuickLabel("Projekt Todoistu"), project), 0);
-        Put(fields, Stack(QuickLabel("Termín · nepovinný"), due), 2);
-        var save = Button("Přidat úkol", () => _ = SaveAsync(), AccentFill, OnAccent, height: 30);
+        Put(fields, Stack(QuickLabel(Translate("TodoistProject")), project), 0);
+        Put(fields, Stack(QuickLabel(Translate("OptionalDateLabel")), due), 2);
+        var save = Button(Translate("AddTaskButton"), () => _ = SaveAsync(), AccentFill, OnAccent, height: 30);
         save.IsDefault = true;
-        var cancel = Button("Zrušit", CloseQuickAdd, Dark, LightText, height: 30);
+        var cancel = Button(Translate("Cancel"), CloseQuickAdd, Dark, LightText, height: 30);
         cancelDraft = cancel;
         cancel.Margin = new(5, 0, 0, 0);
-        var useDay = Button("Vybraný den", () => due.Text = Agenda.Date(focusDate, "d. M. yyyy"), Dark, LightText,
-            "Vložit datum z denního přehledu", height: 30);
+        var useDay = Button(Translate("SelectedDay"), () => due.Text = Agenda.Date(focusDate, Translate("NumericDateFormat")), Dark, LightText,
+            Translate("UseSelectedDayAsDate"), height: 30);
         var buttons = Columns(Fill, GridLength.Auto);
         buttons.Margin = new(0, 9, 0, 0);
         Put(buttons, Row(save, cancel), 0);
         Put(buttons, useDay, 1);
-        var form = Box(Stack(QuickLabel("Název úkolu"), title, fields, buttons), DarkPanel, 8, new(9), DarkLine);
+        var form = Box(Stack(QuickLabel(Translate("TaskName")), title, fields, buttons), DarkPanel, 8, new(9), DarkLine);
         form.Margin = new(0, 0, 0, 8);
         form.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -313,7 +330,7 @@ internal sealed class TrayWindow : Window
             if (composer.Content is not Border currentForm || !currentForm.IsEnabled) return;
             if (string.IsNullOrWhiteSpace(title.Text))
             {
-                SetQuickStatus("Zadejte název úkolu.", error: true);
+                SetQuickStatus(Translate("EnterTaskName"), error: true);
                 title.Focus();
                 return;
             }
@@ -322,10 +339,10 @@ internal sealed class TrayWindow : Window
             DateTime? start = null;
             if (!string.IsNullOrWhiteSpace(due.Text))
             {
-                if (!DateOnly.TryParseExact(due.Text, ["d.M.yyyy", "yyyy-MM-dd"], Agenda.Czech,
+                if (!DateOnly.TryParseExact(due.Text, [Translate("FlexibleNumericDateFormat"), "yyyy-MM-dd"], Localization.Culture,
                     DateTimeStyles.AllowWhiteSpaces, out var date))
                 {
-                    SetQuickStatus("Zadejte datum ve formátu d. m. rrrr, nebo nechte termín prázdný.", error: true);
+                    SetQuickStatus(Translate("EnterOptionalDate"), error: true);
                     due.Focus();
                     return;
                 }
@@ -333,7 +350,7 @@ internal sealed class TrayWindow : Window
             }
 
             currentForm.IsEnabled = false;
-            SetQuickStatus("Ukládám úkol…");
+            SetQuickStatus(Translate("SavingTask"));
             var problem = await state.SaveAsync(new(id, title.Text.Trim(), target.Name, start, null,
                 AllDay: start is not null, Priority: 1, GroupId: target.Id), null);
             if (composer.Content != currentForm) return;
@@ -344,7 +361,7 @@ internal sealed class TrayWindow : Window
                 return;
             }
             CloseQuickAdd();
-            SetQuickStatus(start is { } day ? $"Úkol přidán na {Agenda.Date(day, "d. M. yyyy")}." : "Úkol přidán bez termínu.");
+            SetQuickStatus(start is { } day ? Translate("TaskAddedWithDate", Agenda.Date(day, Translate("NumericDateFormat"))) : Translate("TaskAddedWithoutDate"));
         }
     }
 
@@ -412,7 +429,7 @@ internal sealed class TrayWindow : Window
     {
         var row = Columns(new GridLength(65), GridLength.Auto, Fill);
         row.Margin = new(0, 2, 0, 0);
-        var time = item.AllDay ? "Celý den" : Agenda.Time(item, day).Split('–')[0];
+        var time = item.AllDay ? Translate("AllDay") : Agenda.Time(item, day).Split('–')[0];
         Put(row, Text(time, 11, LightSecondary), 0);
         var mark = Box(background: EventColor(item), radius: 2);
         mark.Width = 4;
@@ -449,7 +466,7 @@ internal sealed class TrayWindow : Window
         info.ToolTip = ItemDetails(item, item.Start?.Date ?? day);
         Put(row, info, 1);
         if (item.Start is { } start && start.Date < day && !item.IsOn(day))
-            Put(row, Text($"Po termínu · {Agenda.Date(start, "d. M.")}", 10, "#FFADBC", true), 2);
+            Put(row, Text(Translate("OverdueSince", Agenda.Date(start, Translate("ShortDateFormat"))), 10, "#FFADBC", true), 2);
         else if (!item.AllDay)
             Put(row, Text(Agenda.Time(item, day), 11, LightSecondary), 2);
         var card = Box(row, DarkPanel, 7, new(7, 4, 7, 4));

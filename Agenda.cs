@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal enum AgendaView { Day, ThreeDays, Week, Month }
@@ -15,6 +17,13 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
 internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects, List<TodoistSection>? Sections = null);
 internal sealed record TodoistSection(string Id, string ProjectId, string Name);
 internal readonly record struct TimelineSlot(DateTime Start, DateTime? End = null);
+internal sealed record WorkBlock(Guid Id, string TaskId, DateTime Start, DateTime End)
+{
+    public Entry On(Entry task) => task with
+    {
+        BlockId = Id, Start = Start, End = End, AllDay = false, DurationWithoutTime = null
+    };
+}
 
 internal readonly record struct DayRange(DateTime Start, int Length)
 {
@@ -34,7 +43,8 @@ internal sealed record Entry(
     string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
-    DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false)
+    DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false,
+    Guid? BlockId = null)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -44,7 +54,6 @@ internal sealed record Entry(
 internal static class Agenda
 {
     public const int ResizeStepMinutes = 5;
-    public static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
     public static DateTime WeekStart(DateTime day) => day.Date.AddDays(-((int)day.DayOfWeek + 6) % 7);
     public static DateTime ThreeDayTarget(DateTime day)
     {
@@ -57,15 +66,18 @@ internal static class Agenda
         };
     }
     public static DateTime MonthStart(DateTime day) => new(day.Year, day.Month, 1);
-    public static string Date(DateTime day, string format) => day.ToString(format, Czech);
-    public static string Capital(string value) => value.Length == 0 ? value : char.ToUpper(value[0], Czech) + value[1..];
+    public static string Date(DateTime day, string format) => day.ToString(format, Localization.Culture);
+    public static string Capital(string value) => value.Length == 0 ? value : char.ToUpper(value[0], Localization.Culture) + value[1..];
 
-    public static IReadOnlyList<AgendaGroup> DemoCalendars { get; } =
-        [new("Práce", "Práce", Color: "#6554D9", Primary: true), new("Osobní", "Osobní", Color: "#168776")];
-    public static IReadOnlyList<AgendaGroup> DemoProjects { get; } =
-        [new("Práce", "Práce"), new("Osobní", "Osobní"), new("Projekt Atlas", "Projekt Atlas"), new("Domácnost", "Domácnost")];
-    public static IReadOnlyList<TodoistSection> DemoSections { get; } =
-        [new("atlas-plan", "Projekt Atlas", "Plán"), new("atlas-realizace", "Projekt Atlas", "Realizace")];
+    public static IReadOnlyList<AgendaGroup> DemoCalendars =>
+        [new(CzechText("DemoWork"), Translate("DemoWork"), Color: "#6554D9", Primary: true),
+         new(CzechText("DemoPersonal"), Translate("DemoPersonal"), Color: "#168776")];
+    public static IReadOnlyList<AgendaGroup> DemoProjects =>
+        [new(CzechText("DemoWork"), Translate("DemoWork")), new(CzechText("DemoPersonal"), Translate("DemoPersonal")),
+         new(CzechText("DemoAtlasProject"), Translate("DemoAtlasProject")), new(CzechText("DemoHome"), Translate("DemoHome"))];
+    public static IReadOnlyList<TodoistSection> DemoSections =>
+        [new("atlas-plan", CzechText("DemoAtlasProject"), Translate("DemoPlanningSection")),
+         new("atlas-realizace", CzechText("DemoAtlasProject"), Translate("DemoImplementationSection"))];
 
     public static DateTime DropTime(DateTime day, double position, double hourHeight)
     {
@@ -168,8 +180,8 @@ internal static class Agenda
 
     public static string Time(Entry item, DateTime day)
     {
-        if (item.Start is not { } start) return "Bez termínu";
-        if (item.AllDay) return item.IsTask ? "Bez času" : "Celý den";
+        if (item.Start is not { } start) return Translate("NoDate");
+        if (item.AllDay) return item.IsTask ? Translate("NoTime") : Translate("AllDay");
         var from = start < day ? "00:00" : Date(start, "HH:mm");
         if (item.End is not { } end) return from;
         var to = end >= day.AddDays(1) ? "24:00" : Date(end, "HH:mm");
@@ -181,43 +193,43 @@ internal static class Agenda
         List<Entry> items = [];
         for (var day = range.Start; day < range.End; day = day.AddDays(1))
         {
-            var key = Date(day, "yyyy-MM-dd");
+            var key = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             void Event(string name, string calendar, double hour, double length, string color, string? location = null) =>
-                items.Add(new(key + name, name, calendar, day.AddHours(hour), day.AddHours(hour + length),
-                    Color: color, Location: location));
+                items.Add(new(key + CzechText(name), Translate(name), Translate(calendar), day.AddHours(hour), day.AddHours(hour + length),
+                    Color: color, Location: location, GroupId: CzechText(calendar)));
             void Task(string name, string project, int priority, double? hour = null, double? length = null,
                 string? section = null, IReadOnlyList<string>? labels = null) =>
-                items.Add(new(key + name, name, project, day.AddHours(hour ?? 0),
+                items.Add(new(key + CzechText(name), Translate(name), Translate(project), day.AddHours(hour ?? 0),
                     length is { } duration ? day.AddHours((hour ?? 0) + duration) : null, hour is null, priority,
-                    SectionId: section, Labels: labels));
+                    GroupId: CzechText(project), SectionId: section, Labels: labels));
 
             if (day == today || day.DayOfWeek == DayOfWeek.Tuesday)
             {
-                Event("Ranní plánování", "Práce", 9, 0.75, "#6554D9", "Online");
-                Event("Schůzka s klientem", "Práce", 11.5, 1, "#6554D9", "Zasedací místnost");
-                Event("Běh v parku", "Osobní", 17, 1, "#168776");
-                Task("Zkontrolovat návrh rozpočtu", "Práce", 4);
-                Task("Objednat dárek", "Osobní", 2);
-                Task("Poslat podklady týmu", "Projekt Atlas", 3, 14, 0.75, "atlas-realizace", ["tým", "podklady"]);
+                Event("DemoMorningPlanning", "DemoWork", 9, 0.75, "#6554D9", "Online");
+                Event("DemoClientMeeting", "DemoWork", 11.5, 1, "#6554D9", Translate("DemoMeetingRoom"));
+                Event("DemoRunInPark", "DemoPersonal", 17, 1, "#168776");
+                Task("DemoReviewBudget", "DemoWork", 4);
+                Task("DemoOrderGift", "DemoPersonal", 2);
+                Task("DemoSendMaterials", "DemoAtlasProject", 3, 14, 0.75, "atlas-realizace", [Translate("DemoTeamLabel"), Translate("DemoMaterialsLabel")]);
             }
             else if (day == today.AddDays(1) || day.DayOfWeek == DayOfWeek.Wednesday)
             {
-                Event("Blok na soustředění", "Práce", 9.5, 1.5, "#6554D9");
-                Event("Oběd s Petrou", "Osobní", 12, 1, "#168776");
-                Task("Připravit agendu", "Projekt Atlas", 3, 15, 0.75, "atlas-plan", ["schůzka", "příprava"]);
+                Event("DemoFocusTime", "DemoWork", 9.5, 1.5, "#6554D9");
+                Event("DemoLunchWithPetra", "DemoPersonal", 12, 1, "#168776");
+                Task("DemoPrepareAgenda", "DemoAtlasProject", 3, 15, 0.75, "atlas-plan", [Translate("DemoMeetingLabel"), Translate("DemoPreparationLabel")]);
             }
             else if (day == today.AddDays(2) || day.DayOfWeek == DayOfWeek.Thursday)
             {
-                Event("Týmový check-in", "Práce", 10, 0.75, "#6554D9");
-                Event("Nákup na víkend", "Osobní", 16, 1, "#168776");
-                Task("Uhradit fakturu", "Domácnost", 4);
+                Event("DemoTeamCheckIn", "DemoWork", 10, 0.75, "#6554D9");
+                Event("DemoWeekendShopping", "DemoPersonal", 16, 1, "#168776");
+                Task("DemoPayInvoice", "DemoHome", 4);
             }
             else if (day.DayOfWeek == DayOfWeek.Monday)
-                items.Add(new(key + "planning", "Týdenní plán", "Práce", day, day.AddDays(1),
-                    AllDay: true, Color: "#6554D9"));
+                items.Add(new(key + "planning", Translate("DemoWeeklyPlan"), Translate("DemoWork"), day, day.AddDays(1),
+                    AllDay: true, Color: "#6554D9", GroupId: CzechText("DemoWork")));
             else if (day.DayOfWeek == DayOfWeek.Friday)
-                Event("Shrnutí týdne", "Práce", 10, 0.75, "#6554D9");
+                Event("DemoWeeklyReview", "DemoWork", 10, 0.75, "#6554D9");
         }
-        return items.Select(item => item with { GroupId = item.Source }).ToList();
+        return items;
     }
 }

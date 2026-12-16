@@ -6,6 +6,8 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using static ToDoCal.Ui;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal static class SavedViewPanel
@@ -15,11 +17,11 @@ internal static class SavedViewPanel
         var error = Wrap("", 11, Danger);
         error.Visibility = Visibility.Collapsed;
         error.Margin = new(5, 4, 5, 0);
-        var add = Button("+", () => NameView(owner, "Uložit pohled", "", state.SaveView), SidebarFill, Ink,
-            "Uložit aktuální pohled", height: 25, padding: new(0), stroke: Line);
+        var add = Button("+", () => NameView(owner, Translate("SaveView"), "", state.SaveView), SidebarFill, Ink,
+            Translate("SaveCurrentView"), height: 25, padding: new(0), stroke: Line);
         add.Width = 26;
         var header = Columns(Fill, GridLength.Auto);
-        var heading = Text("Uložené pohledy", 12, Ink, true);
+        var heading = Text(Translate("SavedViews"), 12, Ink, true);
         heading.Margin = new(5, 0, 0, 0);
         Put(header, heading, 0);
         Put(header, add, 1);
@@ -34,7 +36,7 @@ internal static class SavedViewPanel
             var choose = Button(view.Name, () => Report(state.UseView(view)), selected ? Soft : SidebarFill,
                 selected ? Accent : Ink, hint: view.Name, height: 28, padding: new(6, 0, 6, 0), size: 12);
             choose.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            AutomationProperties.SetItemStatus(choose, selected ? "Aktivní pohled" : "");
+            AutomationProperties.SetItemStatus(choose, selected ? Translate("ActiveView") : "");
             if (selected)
             {
                 var label = Columns(Fill, GridLength.Auto);
@@ -42,7 +44,7 @@ internal static class SavedViewPanel
                 Put(label, Text("✓", 12, Accent, true), 1);
                 choose.Content = label;
             }
-            var options = Button("⋯", () => OpenOptions(row, view), SidebarFill, Muted, $"Možnosti pohledu „{view.Name}“",
+            var options = Button("⋯", () => OpenOptions(row, view), SidebarFill, Muted, Translate("ViewOptions", view.Name),
                 height: 28, padding: new(0));
             options.Width = 26;
             Put(row, choose, 0);
@@ -66,9 +68,9 @@ internal static class SavedViewPanel
             {
                 Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")
             });
-            Add("Uložit aktuální výběr do pohledu", () => Report(state.UpdateView(view)));
-            Add("Přejmenovat…", () => NameView(owner, "Přejmenovat pohled", view.Name, name => state.RenameView(view, name)));
-            Add("Odebrat pohled", () => Report(state.RemoveView(view)));
+            Add(Translate("UpdateViewFilters"), () => Report(state.UpdateView(view)));
+            Add(Translate("Rename"), () => NameView(owner, Translate("RenameView"), view.Name, name => state.RenameView(view, name)));
+            Add(Translate("RemoveView"), () => Report(state.RemoveView(view)));
             menu.IsOpen = true;
 
             void Add(string label, Action run)
@@ -87,7 +89,7 @@ internal static class SavedViewPanel
             Text = name, Padding = new(7, 5, 7, 5), Margin = new(0, 4, 0, 0),
             Foreground = Brush(Ink), Background = Brush(Surface), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
         };
-        AutomationProperties.SetName(input, "Název pohledu");
+        AutomationProperties.SetName(input, Translate("ViewName"));
         var error = Wrap("", 12, Danger);
         error.Margin = new(0, 7, 0, 0);
         error.Visibility = Visibility.Collapsed;
@@ -98,14 +100,14 @@ internal static class SavedViewPanel
             ResizeMode = ResizeMode.NoResize, Background = Brush(Backdrop), FontFamily = owner.FontFamily
         };
         StyleWindow(dialog);
-        var confirm = Button("Uložit", Save, AccentFill, OnAccent);
+        var confirm = Button(Translate("Save"), Save, AccentFill, OnAccent);
         confirm.IsDefault = true;
-        var cancel = Button("Zrušit", dialog.Close, Surface, stroke: Line);
+        var cancel = Button(Translate("Cancel"), dialog.Close, Surface, stroke: Line);
         cancel.IsCancel = true;
         cancel.Margin = new(6, 0, 0, 0);
         var actions = Row(confirm, cancel);
         actions.Margin = new(0, 14, 0, 0);
-        dialog.Content = Box(Stack(Text("Název pohledu", 13, Ink, true), input, error, actions), Backdrop, padding: new(18));
+        dialog.Content = Box(Stack(Text(Translate("ViewName"), 13, Ink, true), input, error, actions), Backdrop, padding: new(18));
         dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); };
         dialog.ShowDialog();
 

@@ -11,6 +11,8 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using static ToDoCal.Ui;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal sealed class MainWindow : Window
@@ -84,6 +86,12 @@ internal sealed class MainWindow : Window
         frame.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         frame.VerticalContentAlignment = VerticalAlignment.Stretch;
         state.Changed += () => { if (IsVisible) Render(); };
+        state.LanguageChanged += () =>
+        {
+            Language = WindowLanguage;
+            feed.ClearError();
+            zoomError = batchStatus = null;
+        };
         state.AccountsChanged += async () => await RefreshAsync();
         state.CompletedVisibilityChanged += async () => await state.LoadCompletedAsync(CurrentRange);
         state.CalendarChanged += async () => await feed.LoadAsync(CurrentRange);
@@ -254,7 +262,8 @@ internal sealed class MainWindow : Window
         renderedRange = range;
         var openItems = state.GetEntries(range, feed.Events).ToArray();
         var completed = state.CompletedTasks(range).ToArray();
-        var items = openItems.Concat(completed.Where(item => AppState.InRange(item, range))).ToArray();
+        var items = state.CalendarItems(range, feed.Events)
+            .Concat(completed.SelectMany(item => state.ScheduledCards(item, range))).ToArray();
         var deadlines = state.Tasks.Concat(completed).Where(task => task.Deadline is { } date && date.Date >= range.Start && date.Date < range.End)
             .OrderByDescending(task => task.Priority).ThenBy(task => task.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToLookup(task => task.Deadline!.Value.Date);
@@ -291,8 +300,8 @@ internal sealed class MainWindow : Window
         var logo = Box(Text("✓", 19, OnAccent, true), AccentFill, 9, new(9, 1, 9, 2));
         var brand = Text("ToDoCal", 22, Ink, true);
         brand.Margin = new(9, 0, 0, 0);
-        var gear = Button("Nastavení", () => OpenSettings(SettingsPage.Appearance), SidebarFill, Muted,
-            "Nastavení", 31, new Thickness(0), stroke: Line);
+        var gear = Button(Translate("Settings"), () => OpenSettings(SettingsPage.Appearance), SidebarFill, Muted,
+            Translate("Settings"), 31, new Thickness(0), stroke: Line);
         gear.Width = 31;
         var glyph = Text("\uE713", 15, Ink);
         glyph.FontFamily = new FontFamily("Segoe MDL2 Assets");
@@ -305,11 +314,11 @@ internal sealed class MainWindow : Window
         Put(branding, gear, 2);
         top.Children.Add(branding);
 
-        var search = Button("Hledat", OpenSearch, Surface, Ink, "Hledat (Ctrl+K)", stroke: Line);
+        var search = Button(Translate("Search"), OpenSearch, Surface, Ink, Translate("SearchShortcut"), stroke: Line);
         search.Margin = new(0, 12, 0, 0);
         search.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         var searchLabel = Columns(Fill, GridLength.Auto);
-        Put(searchLabel, Text("Hledat", 13, Ink, true), 0);
+        Put(searchLabel, Text(Translate("Search"), 13, Ink, true), 0);
         Put(searchLabel, Text("Ctrl+K", 11, Muted), 1);
         search.Content = searchLabel;
         top.Children.Add(search);
@@ -317,14 +326,14 @@ internal sealed class MainWindow : Window
         var monthly = Columns(Fill, GridLength.Auto, GridLength.Auto);
         monthly.Margin = new(0, 16, 0, 8);
         Put(monthly, Text(Agenda.Capital(Agenda.Date(focusDate, "MMMM yyyy")), 13, Ink, true), 0);
-        Put(monthly, Button("‹", () => Navigate(focusDate.AddMonths(-1)), SidebarFill, hint: "Předchozí měsíc",
+        Put(monthly, Button("‹", () => Navigate(focusDate.AddMonths(-1)), SidebarFill, hint: Translate("PreviousMonth"),
             height: 24, padding: new(6, 0, 6, 0), size: 16), 1);
-        Put(monthly, Button("›", () => Navigate(focusDate.AddMonths(1)), SidebarFill, hint: "Další měsíc",
+        Put(monthly, Button("›", () => Navigate(focusDate.AddMonths(1)), SidebarFill, hint: Translate("NextMonth"),
             height: 24, padding: new(6, 0, 6, 0), size: 16), 2);
         top.Children.Add(monthly);
 
         var mini = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 };
-        foreach (var label in new[] { "Po", "Út", "St", "Čt", "Pá", "So", "Ne" })
+        foreach (var label in new[] { Translate("MondayShort"), Translate("TuesdayShort"), Translate("WednesdayShort"), Translate("ThursdayShort"), Translate("FridayShort"), Translate("SaturdayShort"), Translate("SundayShort") })
         {
             var text = Text(label, 10, Muted, true);
             text.HorizontalAlignment = HorizontalAlignment.Center;
@@ -338,7 +347,7 @@ internal sealed class MainWindow : Window
             var bg = picked ? AccentFill : active ? Soft : SidebarFill;
             var fg = picked ? OnAccent : day.Month == focusDate.Month ? Ink : Muted;
             mini.Children.Add(Button(day.Day.ToString(), () => Navigate(day), bg, fg,
-                Agenda.Date(day, "dddd d. MMMM yyyy"), 25, new(0), 11));
+                Agenda.Date(day, Translate("FullWeekdayDateFormat")), 25, new(0), 11));
         }
         top.Children.Add(mini);
 
@@ -350,20 +359,20 @@ internal sealed class MainWindow : Window
         panel.Children.Add(bottom);
         if (state.Demo)
         {
-            var demo = Box(Text("Ukázková data", 12, Accent, true), Soft, 6, new(10, 7, 10, 7));
+            var demo = Box(Text(Translate("SampleData"), 12, Accent, true), Soft, 6, new(10, 7, 10, 7));
             demo.Margin = new(0, 0, 0, 7);
             bottom.Children.Add(demo);
         }
-        var overview = Button("Denní přehled", () => TrayRequested?.Invoke(), Surface, stroke: Line);
+        var overview = Button(Translate("DailyOverview"), () => TrayRequested?.Invoke(), Surface, stroke: Line);
         overview.HorizontalContentAlignment = HorizontalAlignment.Left;
         overview.Margin = new(0, 0, 0, 5);
         bottom.Children.Add(overview);
-        var accounts = Button("Připojení účtů", () => OpenSettings(SettingsPage.Accounts), Surface, stroke: Line);
+        var accounts = Button(Translate("Accounts"), () => OpenSettings(SettingsPage.Accounts), Surface, stroke: Line);
         accounts.HorizontalContentAlignment = HorizontalAlignment.Left;
         bottom.Children.Add(accounts);
         var sources = Stack(
             SavedViewPanel.Create(this, state),
-            Source("Google Kalendář", Accent, state.Calendars, calendarsExpanded, false),
+            Source(Translate("GoogleCalendar"), Accent, state.Calendars, calendarsExpanded, false),
             Source("Todoist", "#BB4D62", state.Projects, projectsExpanded, true));
         sources.Margin = new(0, 0, 0, 8);
         var viewer = Scroll(sources);
@@ -388,24 +397,24 @@ internal sealed class MainWindow : Window
             if (tasks) projectsExpanded = !projectsExpanded;
             else calendarsExpanded = !calendarsExpanded;
             Render();
-        }, SidebarFill, Ink, expanded ? $"Sbalit {label}" : $"Rozbalit {label}", padding: new(5, 0, 5, 0));
+        }, SidebarFill, Ink, expanded ? Translate("CollapseSource", label) : Translate("ExpandSource", label), padding: new(5, 0, 5, 0));
         var header = Columns(GridLength.Auto, Fill, GridLength.Auto);
         Put(header, mark, 0);
         Put(header, Text(label, 12, Ink, true), 1);
         Put(header, Text(expanded ? "⌄" : "›", 15, Muted), 2);
         button.Content = header;
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        System.Windows.Automation.AutomationProperties.SetItemStatus(button, expanded ? "Rozbaleno" : "Sbaleno");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(button, expanded ? Translate("Expanded") : Translate("Collapsed"));
         var section = Stack(button);
         if (!expanded) return section;
         if (!(state.Demo || (tasks ? state.HasTodoist : state.HasGoogle)))
         {
-            section.Children.Add(Button("Připojit účet", () => OpenSettings(SettingsPage.Accounts), SidebarFill, Accent));
+            section.Children.Add(Button(Translate("ConnectAccount"), () => OpenSettings(SettingsPage.Accounts), SidebarFill, Accent));
             return section;
         }
         if (groups.Count == 0)
         {
-            var empty = Wrap(tasks ? "Žádné načtené projekty" : "Žádné načtené kalendáře", 11, Muted);
+            var empty = Wrap(tasks ? Translate("NoProjectsLoaded") : Translate("NoCalendarsLoaded"), 11, Muted);
             empty.Margin = new(12, 3, 0, 3);
             section.Children.Add(empty);
         }
@@ -433,10 +442,10 @@ internal sealed class MainWindow : Window
         var title = view switch
         {
             AgendaView.Month => Agenda.Date(focusDate, "MMMM yyyy"),
-            AgendaView.Day => Agenda.Date(focusDate, "dddd d. MMMM"),
+            AgendaView.Day => Agenda.Date(focusDate, Translate("WeekdayDateFormat")),
             _ when range.Start.Month == range.End.AddDays(-1).Month =>
-                $"{Agenda.Date(range.Start, "d.")}–{Agenda.Date(range.End.AddDays(-1), "d. MMMM")}",
-            _ => $"{Agenda.Date(range.Start, "d. MMMM")} – {Agenda.Date(range.End.AddDays(-1), "d. MMMM")}"
+                $"{Agenda.Date(range.Start, Translate("DayNumberFormat"))}–{Agenda.Date(range.End.AddDays(-1), Translate("DayMonthFormat"))}",
+            _ => $"{Agenda.Date(range.Start, Translate("DayMonthFormat"))} – {Agenda.Date(range.End.AddDays(-1), Translate("DayMonthFormat"))}"
         };
         var heading = Text(Agenda.Capital(title), 29, Ink, true);
         var top = Stack();
@@ -444,27 +453,27 @@ internal sealed class MainWindow : Window
         top.Children.Add(heading);
         Put(panel, top, 0);
         var controls = Row(
-            Button("+ Událost", () => _ = EditAsync(false, this), AccentFill, OnAccent),
-            Button("+ Úkol", () => _ = EditAsync(true, this), Surface, stroke: Line),
-            Button("↻", () => RefreshRequested?.Invoke(), Surface, hint: "Obnovit (F5)", size: 16, stroke: Line),
-            Button(fullscreen ? "Ukončit celou obrazovku" : "Celá obrazovka", ToggleFullscreen,
-                Surface, hint: "Přepnout režim celé obrazovky (F11)", stroke: Line));
+            Button(Translate("AddEvent"), () => _ = EditAsync(false, this), AccentFill, OnAccent),
+            Button(Translate("AddTask"), () => _ = EditAsync(true, this), Surface, stroke: Line),
+            Button("↻", () => RefreshRequested?.Invoke(), Surface, hint: Translate("RefreshShortcut"), size: 16, stroke: Line),
+            Button(fullscreen ? Translate("ExitFullScreen") : Translate("FullScreen"), ToggleFullscreen,
+                Surface, hint: Translate("ToggleFullScreenShortcut"), stroke: Line));
         controls.VerticalAlignment = VerticalAlignment.Top;
         foreach (var control in controls.Children.OfType<FrameworkElement>().Skip(1))
             control.Margin = new(6, 0, 0, 0);
         Put(panel, controls, 1);
 
         var navigation = Row(
-            Button("‹", () => Step(-1), Surface, hint: "Předchozí období", size: 17, stroke: Line),
-            Button("Dnes", () => Navigate(DateTime.Today), Surface, stroke: Line),
-            Button("›", () => Step(1), Surface, hint: "Další období", size: 17, stroke: Line));
+            Button("‹", () => Step(-1), Surface, hint: Translate("PreviousPeriod"), size: 17, stroke: Line),
+            Button(Translate("Today"), () => Navigate(DateTime.Today), Surface, stroke: Line),
+            Button("›", () => Step(1), Surface, hint: Translate("NextPeriod"), size: 17, stroke: Line));
         navigation.Margin = new(0, 12, 0, 0);
         Put(panel, navigation, 0, 1);
         var switcher = Row();
         foreach (var (mode, label) in new[]
         {
-            (AgendaView.Day, "Den"), (AgendaView.ThreeDays, "3 dny"), (AgendaView.Week, "Týden"),
-            (AgendaView.Month, "Měsíc")
+            (AgendaView.Day, Translate("DayView")), (AgendaView.ThreeDays, Translate("ThreeDayView")), (AgendaView.Week, Translate("WeekView")),
+            (AgendaView.Month, Translate("MonthView"))
         })
             switcher.Children.Add(Button(label, () => Navigate(focusDate, mode),
                 mode == view ? AccentFill : Surface, mode == view ? OnAccent : Muted, height: 29));
@@ -478,9 +487,9 @@ internal sealed class MainWindow : Window
         {
             var zoom = state.Preferences.TimelineZoom;
             var levels = UserSettings.TimelineZoomLevels;
-            var smaller = Button("−", () => ChangeZoom(-1), Surface, hint: "Oddálit časovou osu", height: 29, padding: new(7, 0, 7, 0));
-            var reset = Button($"{zoom} %", () => ChangeZoom(0), Surface, hint: "Obnovit přiblížení časové osy", height: 29, padding: new(5, 0, 5, 0));
-            var larger = Button("+", () => ChangeZoom(1), Surface, hint: "Přiblížit časovou osu", height: 29, padding: new(7, 0, 7, 0));
+            var smaller = Button("−", () => ChangeZoom(-1), Surface, hint: Translate("ZoomOut"), height: 29, padding: new(7, 0, 7, 0));
+            var reset = Button($"{zoom} %", () => ChangeZoom(0), Surface, hint: Translate("ResetZoom"), height: 29, padding: new(5, 0, 5, 0));
+            var larger = Button("+", () => ChangeZoom(1), Surface, hint: Translate("ZoomIn"), height: 29, padding: new(7, 0, 7, 0));
             smaller.IsEnabled = zoom > levels[0];
             larger.IsEnabled = zoom < levels[^1];
             var zoomControl = Box(Row(smaller, reset, larger), Surface, 8, new(3), Line);
@@ -503,8 +512,9 @@ internal sealed class MainWindow : Window
         }
         return tasks.ToLookup<Entry, PlanningTab?>(task => task.Start switch
         {
-            null => PlanningTab.Undated,
             { } start when start.Date < today => PlanningTab.Overdue,
+            _ when state.WorkBlocksFor(task).Count > 0 => null,
+            null => PlanningTab.Undated,
             _ when task.AllDay => PlanningTab.Untimed,
             _ => null
         });
@@ -514,21 +524,21 @@ internal sealed class MainWindow : Window
     {
         var errors = new[] { state.ActionError, feed.Error, state.TodoistError, state.StorageError, zoomError }
             .OfType<string>().ToArray();
-        var count = $"{items.Count(x => !x.IsTask)} událostí · {items.Count(x => x.IsTask && !x.Completed)} úkolů";
-        var completed = items.Count(x => x.Completed);
-        if (completed > 0) count += $" · {completed} hotových";
+        var count = Translate("AgendaCounts", items.Count(x => !x.IsTask), items.Where(x => x.IsTask && !x.Completed).DistinctBy(x => x.Id).Count());
+        var completed = items.Where(x => x.Completed).DistinctBy(x => x.Id).Count();
+        if (completed > 0) count += Translate("CompletedCountSuffix", completed);
         var grid = Columns(Fill, GridLength.Auto);
         grid.Margin = new(21, 5, 21, 7);
         var status = errors.Length > 0 ? string.Join("  •  ", errors)
-            : feed.Loading || state.LoadingTasks ? "Načítám přehled…" : count;
+            : feed.Loading || state.LoadingTasks ? Translate("LoadingAgenda") : count;
         var label = Wrap(status, 12, errors.Length > 0 ? Danger : Muted);
         label.MinHeight = 27;
         Put(grid, label, 0);
         if (state.HasTodoist || state.Demo || planningOpen)
         {
-            var drawerButton = Button($"Plánování úkolů ({planningCount})", TogglePlanning,
-                planningOpen ? Soft : Backdrop, planningOpen ? Accent : Muted, "Panel plánování úkolů", height: 28);
-            AutomationProperties.SetItemStatus(drawerButton, planningOpen ? "Panel otevřený" : "Panel zavřený");
+            var drawerButton = Button(Translate("TaskPlanningCount", planningCount), TogglePlanning,
+                planningOpen ? Soft : Backdrop, planningOpen ? Accent : Muted, Translate("TaskPlanningPanel"), height: 28);
+            AutomationProperties.SetItemStatus(drawerButton, planningOpen ? Translate("PanelOpen") : Translate("PanelClosed"));
             Put(grid, drawerButton, 1);
         }
         return grid;
@@ -553,15 +563,15 @@ internal sealed class MainWindow : Window
     {
         if (movingTasks || selected.Length == 0) return;
         movingTasks = true;
-        batchStatus = "Přesouvám vybrané úkoly…";
+        batchStatus = Translate("MovingSelectedTasks");
         batchError = false;
         Render();
         try
         {
             var result = await state.MoveTasksAsync(selected, change, moveProject);
             selectedTasks.ExceptWith(result.Moved);
-            batchStatus = result.Error is null ? $"Přesun dokončen ({result.Moved.Count})."
-                : $"Přesunuto {result.Moved.Count} z {selected.Length}. {result.Error}";
+            batchStatus = result.Error is null ? Translate("BatchMoveComplete", result.Moved.Count)
+                : Translate("BatchMovePartial", result.Moved.Count, selected.Length, result.Error);
             batchError = result.Error is not null;
         }
         finally
@@ -580,17 +590,17 @@ internal sealed class MainWindow : Window
         if (!planningOpen && animationStart is not > 0) return;
 
         var heading = Columns(Fill, GridLength.Auto);
-        Put(heading, Text("Plánování úkolů", 16, Ink, true), 0);
-        Put(heading, Button("×", TogglePlanning, Backdrop, Muted, "Zavřít panel plánování úkolů",
+        Put(heading, Text(Translate("TaskPlanning"), 16, Ink, true), 0);
+        Put(heading, Button("×", TogglePlanning, Backdrop, Muted, Translate("CloseTaskPlanning"),
             27, new Thickness(7, 0, 7, 0), 16), 1);
-        var hint = Wrap(selectingTasks ? "Vyberte úkoly pro společný přesun."
-            : view == AgendaView.Month ? "Přetáhněte úkol na den v kalendáři."
-            : "Přetáhněte úkol na vybraný čas.", 12, Muted);
+        var hint = Wrap(selectingTasks ? Translate("SelectTasksForBatchMove")
+            : view == AgendaView.Month ? Translate("DragTaskToCalendarDay")
+            : Translate("DragTaskToTime"), 12, Muted);
         hint.Margin = new(0, 5, 0, 8);
         var tabs = new WrapPanel { Margin = new(0, 0, 0, 5) };
         foreach (var (tab, label) in new[]
         {
-            (PlanningTab.Undated, "Bez termínu"), (PlanningTab.Untimed, "Bez času"), (PlanningTab.Overdue, "Po termínu")
+            (PlanningTab.Undated, Translate("NoDate")), (PlanningTab.Untimed, Translate("NoTime")), (PlanningTab.Overdue, Translate("Overdue"))
         })
         {
             var selected = tab == planningTab;
@@ -605,12 +615,12 @@ internal sealed class MainWindow : Window
             }, selected ? Soft : Backdrop, selected ? Accent : Muted, label, 25, new(5, 0, 5, 0), 11);
             button.IsEnabled = !movingTasks;
             button.Margin = new(0, 0, 3, 3);
-            AutomationProperties.SetItemStatus(button, selected ? "Vybráno" : "");
+            AutomationProperties.SetItemStatus(button, selected ? Translate("Selected") : "");
             tabs.Children.Add(button);
         }
         var entries = tasks[planningTab].OrderBy(x => x.Start).ThenByDescending(x => x.Priority).ToArray();
         if (!movingTasks) selectedTasks.IntersectWith(entries.Select(item => item.Id));
-        var select = Button(selectingTasks ? "Zrušit výběr" : "Vybrat více", () =>
+        var select = Button(selectingTasks ? Translate("ClearSelection") : Translate("SelectMultiple"), () =>
         {
             if (selectingTasks) ResetTaskSelection();
             else selectingTasks = true;
@@ -623,7 +633,7 @@ internal sealed class MainWindow : Window
         var actionsCaption = Text("", 11, OnAccent, true);
         if (selectingTasks)
         {
-            actionsButton = Button("Přesunout", () =>
+            actionsButton = Button(Translate("Move"), () =>
             {
                 var chosen = entries.Where(item => selectedTasks.Contains(item.Id) && state.CanEdit(item) && !state.IsPending(item)).ToArray();
                 if (chosen.Length == 0) return;
@@ -631,7 +641,7 @@ internal sealed class MainWindow : Window
                     day => _ = MoveSelectedTasksAsync(chosen, item => entryActions.ScheduleFor(item, day), moveProject: false),
                     (project, section) => _ = MoveSelectedTasksAsync(chosen,
                         item => EntryActions.DestinationFor(item, project, section), moveProject: true));
-            }, AccentFill, OnAccent, "Přesunout vybrané úkoly", 26, new(6, 0, 6, 0), 11);
+            }, AccentFill, OnAccent, Translate("MoveSelectedTasks"), 26, new(6, 0, 6, 0), 11);
             actionsButton.Content = actionsCaption;
             actionsButton.Margin = new(3, 0, 0, 0);
             selectionBar.Children.Add(actionsButton);
@@ -661,7 +671,7 @@ internal sealed class MainWindow : Window
                     IsChecked = selectedTasks.Contains(task.Id), IsEnabled = !movingTasks && state.CanEdit(task) && !state.IsPending(task),
                     VerticalAlignment = VerticalAlignment.Center, Margin = new(5, 0, 4, 0)
                 };
-                AutomationProperties.SetName(selection, $"Vybrat úkol {task.Title}");
+                AutomationProperties.SetName(selection, Translate("SelectTask", task.Title));
                 selection.Checked += (_, _) => { selectedTasks.Add(task.Id); UpdateActions(); };
                 selection.Unchecked += (_, _) => { selectedTasks.Remove(task.Id); UpdateActions(); };
             }
@@ -669,7 +679,7 @@ internal sealed class MainWindow : Window
         }
         if (entries.Length == 0)
         {
-            var empty = Wrap(state.LoadingTasks ? "Načítám úkoly…" : "V této záložce nejsou žádné úkoly.", 12, Muted);
+            var empty = Wrap(state.LoadingTasks ? Translate("LoadingTasks") : Translate("NoTasksInTab"), 12, Muted);
             empty.Margin = new(3, 7, 3, 7);
             panel.Children.Add(empty);
         }
@@ -696,7 +706,7 @@ internal sealed class MainWindow : Window
             Child = drawer, ClipToBounds = true, Width = open ? width : 0,
             IsEnabled = open, IsHitTestVisible = open
         };
-        AutomationProperties.SetName(host, "Plánování úkolů Todoistu");
+        AutomationProperties.SetName(host, Translate("TodoistTaskPlanning"));
         planningHost = host;
         Put(agendaBody, host, 1);
         var animating = animationStart is { } from && from != host.Width && SystemParameters.ClientAreaAnimation;
@@ -731,15 +741,18 @@ internal sealed class MainWindow : Window
         {
             if (actionsButton is null) return;
             var count = selectedTasks.Count;
-            actionsCaption.Text = $"Přesunout ({count}) ▾";
+            actionsCaption.Text = Translate("MoveCount", count);
             actionsButton.IsEnabled = !movingTasks && count > 0;
         }
     }
 
     private void OpenItem(Entry item, DateTime day, Window owner)
     {
-        Action? edit = !item.Completed && item.Editable && !state.IsPending(item) ? () => _ = EditAsync(item.IsTask, owner, item) : null;
-        Details(owner, item, day, state, edit);
+        var original = state.OriginalTask(item);
+        Action? edit = !item.Completed && original is { Editable: true } && !state.IsPending(original)
+            ? () => _ = EditAsync(original.IsTask, owner, original) : null;
+        Action? addBlock = state.CanPlanWorkBlocks(item) ? () => entryActions.EditWorkBlock(item, day, add: true) : null;
+        Details(owner, item, day, state, edit, addBlock);
     }
 
     private async Task EditAsync(bool task, Window owner, Entry? item = null, TimelineSlot? slot = null, DateTime? day = null)
@@ -760,8 +773,8 @@ internal sealed class MainWindow : Window
         if (groups.Count == 0)
         {
             var error = task ? state.TodoistError : feed.Error;
-            MessageBox.Show(owner, error ?? (task ? "Nenašel se žádný dostupný projekt Todoistu."
-                : "Nenašel se žádný kalendář s oprávněním k úpravám."), Title);
+            MessageBox.Show(owner, error ?? (task ? Translate("NoAvailableTodoistProject")
+                : Translate("NoWritableCalendar")), Title);
             return;
         }
         if (item is not null && !state.CanEdit(item)) return;
@@ -915,7 +928,7 @@ internal sealed class MainWindow : Window
         var zone = Text(Agenda.Date(DateTimeOffset.Now.LocalDateTime, "zzz"), 10, Muted, true);
         zone.HorizontalAlignment = HorizontalAlignment.Center;
         Put(header, zone, 0);
-        if (hasAllDay) Put(all, Box(Wrap("Celý den", 10, Muted), padding: new(7)), 0);
+        if (hasAllDay) Put(all, Box(Wrap(Translate("AllDay"), 10, Muted), padding: new(7)), 0);
         for (var index = 0; index < weekday.Length; index++)
         {
             var day = weekday[index];
@@ -972,9 +985,9 @@ internal sealed class MainWindow : Window
         var to = state.Preferences.WorkEndMinutes;
         var available = to - from;
         var busy = Agenda.BusyDuring(day, entries, from, to).TotalMinutes;
-        var caption = Agenda.Capital(Agenda.Date(day, "ddd d. M."));
+        var caption = Agenda.Capital(Agenda.Date(day, Translate("ShortWeekdayDateFormat")));
         var hours = $"{Clock(busy)} / {Clock(available)}";
-        var hint = $"{Agenda.Date(day, "dddd d. MMMM")} · Obsazeno {hours} h v pracovní době {Clock(from)}–{Clock(to)}";
+        var hint = Translate("WorkloadTooltip", Agenda.Date(day, Translate("WeekdayDateFormat")), hours, Clock(from), Clock(to));
         var heading = Button(caption, () => Navigate(day, AgendaView.Day), background,
             day == DateTime.Today ? Accent : Ink, hint, 54, new(3, 0, 3, 0));
         var title = Text(caption, 12, day == DateTime.Today ? Accent : Ink, true);
@@ -1000,7 +1013,7 @@ internal sealed class MainWindow : Window
     private FrameworkElement DeadlineStrip(DateTime[] days, ILookup<DateTime, Entry> deadlines)
     {
         var row = DaysGrid(days.Length, true);
-        var title = Text("Dokončit\ndo", 10, Danger, true);
+        var title = Text(Translate("DeadlineRowLabel"), 10, Danger, true);
         title.TextAlignment = TextAlignment.Center;
         Put(row, Box(title, padding: new(3, 5, 3, 5)), 0);
         for (var index = 0; index < days.Length; index++)
@@ -1018,7 +1031,7 @@ internal sealed class MainWindow : Window
 
     private FrameworkElement DeadlineRow(Entry item, DateTime day)
     {
-        var description = $"Dokončit do {Agenda.Date(day, "d. M. yyyy")} · {item.Title} · {item.Source}";
+        var description = Translate("DeadlineTooltip", Agenda.Date(day, Translate("NumericDateFormat")), item.Title, item.Source);
         var foreground = item.Completed ? Muted : Danger;
         var mark = Button(item.Title, () => OpenItem(item, item.Start?.Date ?? day, this),
             item.Completed ? CompletedFill : DeadlineFill, foreground, description, 23, new(5, 0, 5, 0), 11);
@@ -1170,7 +1183,7 @@ internal sealed class MainWindow : Window
         };
         field.LostMouseCapture += (_, _) => { if (origin is not null) Cancel(); };
 
-        void Draw(TimelineSlot slot) => preview.Draw(new Entry("", "Nová položka", "", slot.Start, slot.End), slot.Start);
+        void Draw(TimelineSlot slot) => preview.Draw(new Entry("", Translate("NewItem"), "", slot.Start, slot.End), slot.Start);
 
         void Release()
         {
@@ -1342,11 +1355,11 @@ internal sealed class MainWindow : Window
         var grip = new Thumb
         {
             Cursor = Cursors.SizeNS, Focusable = true, Height = height,
-            ToolTip = "Tažením změňte délku úkolu",
+            ToolTip = Translate("DragToResizeTask"),
             Template = new ControlTemplate(typeof(Thumb)) { VisualTree = root }
         };
-        AutomationProperties.SetName(grip, $"Změnit délku úkolu {item.Title}");
-        AutomationProperties.SetHelpText(grip, "Použijte šipky nahoru a dolů nebo přetáhněte okraj.");
+        AutomationProperties.SetName(grip, Translate("ResizeTask", item.Title));
+        AutomationProperties.SetHelpText(grip, Translate("ResizeTaskInstructions"));
         return grip;
     }
 
@@ -1423,12 +1436,12 @@ internal sealed class MainWindow : Window
         var time = !showSchedule && !item.AllDay && item.Start is { } start
             ? Agenda.Date(start < day ? day : start, "HH:mm") + "  " : "";
         var schedule = showSchedule && item.Start is { } scheduled
-            ? Agenda.Date(scheduled, scheduled.Year == DateTime.Today.Year ? "d. M." : "d. M. yyyy")
+            ? Agenda.Date(scheduled, scheduled.Year == DateTime.Today.Year ? Translate("ShortDateFormat") : Translate("NumericDateFormat"))
             : null;
         if (schedule is not null && !item.AllDay) schedule += " " + Agenda.Date(item.Start!.Value, "HH:mm");
         var hint = ItemDetails(item, day);
         if (showSchedule)
-            hint += schedule is null ? "\nPřetažením úkol naplánujete" : $"\nTermín {schedule}\nPřetažením změníte termín";
+            hint += schedule is null ? Translate("UnscheduledTaskDragHint") : Translate("ScheduledTaskDragHint", schedule);
         var open = Button(time + item.Title, () =>
         {
             if (selection is null) OpenItem(item, day, this);
@@ -1471,7 +1484,7 @@ internal sealed class MainWindow : Window
             var cell = new DockPanel();
             var header = Button(day.Day.ToString(), () => Navigate(day, AgendaView.Day),
                 selected ? AccentFill : bg, selected ? OnAccent : inMonth ? Ink : Muted,
-                Agenda.Date(day, "dddd d. MMMM yyyy"), 23, new(7, 0, 7, 0), 11);
+                Agenda.Date(day, Translate("FullWeekdayDateFormat")), 23, new(7, 0, 7, 0), 11);
             header.HorizontalAlignment = HorizontalAlignment.Left;
             header.Margin = new(3, 2, 0, 0);
             DockPanel.SetDock(header, Dock.Top);

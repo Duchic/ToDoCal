@@ -13,7 +13,8 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
     bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes,
     int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple,
-    bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null)
+    bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null,
+    Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech)
 {
     public const int DefaultZoom = 100;
     public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];
@@ -40,6 +41,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
             if (!TimelineZoomLevels.Contains(settings.TimelineZoom))
                 settings = settings with { TimelineZoom = DefaultZoom };
             if (!Enum.IsDefined(settings.AccentColor)) settings = settings with { AccentColor = ThemeAccent.Purple };
+            if (!Enum.IsDefined(settings.Language)) settings = settings with { Language = AppLanguage.Czech };
             if (settings.SavedViews is { } views)
             {
                 settings = settings with

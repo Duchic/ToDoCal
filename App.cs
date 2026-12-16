@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
+
+using static ToDoCal.Localization;
 
 namespace ToDoCal;
 
@@ -33,17 +37,25 @@ internal sealed class App : Application
         main.TrayRequested += mini.Toggle;
         using var iconStream = AppIcon.Open();
         using var icon = new System.Drawing.Icon(iconStream, Forms.SystemInformation.SmallIconSize);
-        using var tray = new Forms.NotifyIcon { Icon = icon, Text = "ToDoCal · Denní přehled", Visible = true };
+        using var tray = new Forms.NotifyIcon { Icon = icon, Text = Translate("TrayTitle"), Visible = true };
         using var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Denní přehled", null, (_, _) => mini.Toggle());
-        menu.Items.Add("Otevřít ToDoCal", null, (_, _) => ShowMain());
-        menu.Items.Add("Připojení účtů", null, (_, _) =>
+        var dailyOverview = menu.Items.Add(Translate("DailyOverview"), null, (_, _) => mini.Toggle());
+        var openToDoCal = menu.Items.Add(Translate("OpenToDoCal"), null, (_, _) => ShowMain());
+        var accounts = menu.Items.Add(Translate("Accounts"), null, (_, _) =>
         {
             mini.Hide();
             OpenAccounts();
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Ukončit ToDoCal", null, (_, _) => Shutdown());
+        var exit = menu.Items.Add(Translate("ExitToDoCal"), null, (_, _) => Shutdown());
+        state.LanguageChanged += () =>
+        {
+            tray.Text = Translate("TrayTitle");
+            dailyOverview.Text = Translate("DailyOverview");
+            openToDoCal.Text = Translate("OpenToDoCal");
+            accounts.Text = Translate("Accounts");
+            exit.Text = Translate("ExitToDoCal");
+        };
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) mini.Toggle(); };
         StateChangedSetup();
@@ -121,6 +133,8 @@ internal sealed class AppState
     private List<Entry> tasks = [];
     private List<Entry> remoteCompleted = [];
     private CompletionHistory completionHistory;
+    private string? workBlockAccount;
+    private List<WorkBlock> demoBlocks = [];
     private List<AgendaGroup> calendars = [];
     private List<AgendaGroup> projects = [];
     private Dictionary<string, TodoistSection> taskSections = [];
@@ -133,6 +147,7 @@ internal sealed class AppState
     private bool demo;
 
     public event Action? Changed;
+    public event Action? LanguageChanged;
     public event Action? AccountsChanged;
     public event Action? CalendarChanged;
     public event Action? WorkHoursChanged;
@@ -159,6 +174,7 @@ internal sealed class AppState
     {
         this.settingsPath = settingsPath ?? UserSettings.DefaultPath;
         Preferences = UserSettings.Load(this.settingsPath);
+        UseLanguage(Preferences.Language);
         Ui.ApplyTheme(Preferences.DarkMode, Preferences.AccentColor);
         string? storedTodoist = null;
         try
@@ -170,6 +186,7 @@ internal sealed class AppState
         }
         catch (Exception ex) { StorageError = Api.UserError(ex); }
         completionHistory = new(this.settingsPath, storedTodoist);
+        workBlockAccount = WorkBlockAccount(storedTodoist);
         demo = !HasGoogle && !HasTodoist;
     }
 
@@ -181,6 +198,19 @@ internal sealed class AppState
         updated.Save(settingsPath);
         Preferences = updated;
         Ui.ApplyTheme(darkMode, accent);
+    }
+
+    public void SetLanguage(AppLanguage language)
+    {
+        if (!Enum.IsDefined(language)) throw new ArgumentOutOfRangeException(nameof(language));
+        if (language == Preferences.Language) return;
+        var updated = Preferences with { Language = language };
+        updated.Save(settingsPath);
+        Preferences = updated;
+        UseLanguage(language);
+        ActionError = TodoistError = null;
+        LanguageChanged?.Invoke();
+        Changed?.Invoke();
     }
 
     public void SetWorkHours(int start, int end, bool hideWeekends)
@@ -209,7 +239,7 @@ internal sealed class AppState
         try { updated.Save(settingsPath); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            return "Přiblížení se nepodařilo uložit.";
+            return Translate("SaveZoomFailed");
         }
         Preferences = updated;
         return null;
@@ -239,6 +269,7 @@ internal sealed class AppState
         AccountStore.Save("Todoist", token);
         todoist = token is null ? null : new(token);
         completionHistory = new(settingsPath, token);
+        workBlockAccount = WorkBlockAccount(token);
         remoteCompleted = [];
         tasks = initial?.Tasks ?? [];
         projects = initial?.Projects ?? [];
@@ -288,7 +319,7 @@ internal sealed class AppState
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            ActionError = "Výběr kalendářů a projektů se nepodařilo uložit.";
+            ActionError = Translate("SaveSourceFiltersFailed");
         }
         Changed?.Invoke();
     }
@@ -323,9 +354,9 @@ internal sealed class AppState
 
     private string? StoreView(SavedView view, bool apply)
     {
-        if (view.Name.Length == 0) return "Zadejte název pohledu.";
+        if (view.Name.Length == 0) return Translate("EnterViewName");
         if (SavedViews.Any(saved => saved.Id != view.Id &&
-            string.Equals(saved.Name, view.Name, StringComparison.OrdinalIgnoreCase))) return "Tento název už používá jiný pohled.";
+            string.Equals(saved.Name, view.Name, StringComparison.OrdinalIgnoreCase))) return Translate("ViewNameAlreadyUsed");
 
         var views = Preferences.SavedViews?.ToList() ?? [];
         var index = views.FindIndex(saved => saved.Id == view.Id);
@@ -353,7 +384,7 @@ internal sealed class AppState
         try { updated.Save(settingsPath); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            return "Změnu uloženého pohledu se nepodařilo uložit.";
+            return Translate("SaveViewChangesFailed");
         }
         var completedChanged = Preferences.ShowCompletedTasks != updated.ShowCompletedTasks;
         Preferences = updated;
@@ -369,13 +400,22 @@ internal sealed class AppState
         calendars = groups;
     }
 
-    public IEnumerable<Entry> GetEntries(DayRange range, IEnumerable<Entry> events)
+    private IEnumerable<Entry> OpenEntries(DayRange range, IEnumerable<Entry> events) => demo
+        ? Agenda.Demo(range, DateTime.Today).Where(x => !demoEdits.ContainsKey(x.Id))
+            .Concat(demoEdits.Values).Where(x => !demoCompleted.Contains(x.Id))
+        : events.Concat(tasks);
+
+    public IEnumerable<Entry> GetEntries(DayRange range, IEnumerable<Entry> events) =>
+        OpenEntries(range, events).Where(item => InRange(item, range) && IsVisible(item));
+
+    public IEnumerable<Entry> CalendarItems(DayRange range, IEnumerable<Entry> events) =>
+        OpenEntries(range, events).Where(IsVisible).SelectMany(item => ScheduledCards(item, range));
+
+    public IEnumerable<Entry> ScheduledCards(Entry item, DayRange range)
     {
-        var items = demo
-            ? Agenda.Demo(range, DateTime.Today).Where(x => !demoEdits.ContainsKey(x.Id))
-                .Concat(demoEdits.Values.Where(x => InRange(x, range))).Where(x => !demoCompleted.Contains(x.Id))
-            : events.Concat(tasks.Where(x => InRange(x, range)));
-        return items.Where(IsVisible);
+        var blocks = WorkBlocksFor(item);
+        return blocks.Count == 0 ? InRange(item, range) ? [item] : [] :
+            blocks.Where(block => block.Start < range.End && block.End > range.Start).Select(block => block.On(item));
     }
 
     public IEnumerable<Entry> SearchableEntries(DayRange range, IEnumerable<Entry> events) => demo
@@ -396,7 +436,7 @@ internal sealed class AppState
             .Where(item => !open.Contains(CompletionHistory.Key(item)) && VisibleInRange(item))
             .Select(item => item.GroupId is { } id && names.TryGetValue(id, out var name) ? item with { Source = name } : item);
 
-        bool VisibleInRange(Entry item) => IsVisible(item) && (InRange(item, range) ||
+        bool VisibleInRange(Entry item) => IsVisible(item) && (ScheduledCards(item, range).Any() ||
             item.Deadline is { } deadline && deadline.Date >= range.Start && deadline.Date < range.End);
     }
 
@@ -430,6 +470,74 @@ internal sealed class AppState
 
     public bool CanEdit(Entry item) => !item.Completed && item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
 
+    public bool CanPlanWorkBlocks(Entry item) => item.IsTask && !item.Recurring && CanEdit(item) && !IsPending(item);
+
+    private static string? WorkBlockAccount(string? token) => token is null ? null :
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private IReadOnlyList<WorkBlock> WorkBlocks => demo ? demoBlocks :
+        workBlockAccount is { } account ? Preferences.WorkBlocks?.GetValueOrDefault(account) ?? [] : [];
+
+    public IReadOnlyList<WorkBlock> WorkBlocksFor(Entry item) => item.IsTask && !item.Recurring
+        ? WorkBlocks.Where(block => block.TaskId == item.Id).OrderBy(block => block.Start).ToArray() : [];
+
+    public Entry? OriginalTask(Entry item) => item.BlockId is null ? item :
+        (demo ? demoEdits.Values.AsEnumerable() : tasks).FirstOrDefault(task => task.Id == item.Id);
+
+    public string? SaveWorkBlock(Entry item, DateTime start, DateTime end, bool add)
+    {
+        if (OriginalTask(item) is not { } task || !CanPlanWorkBlocks(task)) return Translate("TaskCannotBeScheduled");
+        if (end - start < TimeSpan.FromMinutes(1) || end - start > TimeSpan.FromDays(1))
+            return Translate("WorkBlockDurationOutOfRange");
+        if (TimeZoneInfo.Local.IsInvalidTime(start) || TimeZoneInfo.Local.IsInvalidTime(end))
+            return Translate("TimeInvalidDueToDaylightSaving");
+        if (!add && !WorkBlocks.Any(block => block.Id == item.BlockId && block.TaskId == task.Id))
+            return Translate("WorkBlockUnavailable");
+
+        var blocks = WorkBlocks.ToList();
+        if (add && !blocks.Any(block => block.TaskId == task.Id) && !task.AllDay && task.Start is { } scheduled)
+            blocks.Add(new(Guid.NewGuid(), task.Id, scheduled, Agenda.TimelineEnd(task)));
+        if (blocks.Any(block => block.TaskId == task.Id && (add || block.Id != item.BlockId) &&
+            block.Start == start && block.End == end)) return Translate("DuplicateWorkBlock");
+        if (!add) blocks.RemoveAll(block => block.Id == item.BlockId);
+        blocks.Add(new(add ? Guid.NewGuid() : item.BlockId!.Value, task.Id, start, end));
+        return SaveWorkBlocks(task, blocks);
+    }
+
+    public void RemoveWorkBlock(Entry item)
+    {
+        if (OriginalTask(item) is not { } task || !CanPlanWorkBlocks(task) || item.BlockId is not { } id) return;
+        if (SaveWorkBlocks(task, WorkBlocks.Where(block => block.Id != id).ToList()) is not { } error) return;
+        ActionError = error;
+        Changed?.Invoke();
+    }
+
+    private string? SaveWorkBlocks(Entry task, List<WorkBlock> blocks)
+    {
+        if (demo)
+        {
+            demoEdits.TryAdd(task.Id, task);
+            demoBlocks = blocks;
+        }
+        else if (workBlockAccount is { } account)
+        {
+            Dictionary<string, List<WorkBlock>> schedules = Preferences.WorkBlocks is { } existing ? new(existing) : [];
+            schedules[account] = blocks;
+            var updated = Preferences with { WorkBlocks = schedules };
+            try { updated.Save(settingsPath); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                return Translate("SaveWorkBlocksFailed");
+            }
+            Preferences = updated;
+        }
+        else return Translate("TodoistNotConnected");
+
+        ActionError = null;
+        Changed?.Invoke();
+        return null;
+    }
+
     public string ItemSource(Entry item)
     {
         if (!item.IsTask || item.SectionId is not { } id) return item.Source;
@@ -440,9 +548,9 @@ internal sealed class AppState
     public async Task<IReadOnlyList<TodoistSection>> TaskSectionsAsync(CancellationToken cancel)
     {
         if (demo) return Agenda.DemoSections;
-        var source = todoist ?? throw new InvalidOperationException("Připojte Todoist v nastavení.");
+        var source = todoist ?? throw new InvalidOperationException(Translate("ConnectTodoistInSettings"));
         var sections = await source.SectionsAsync(cancel);
-        if (source != todoist || demo) throw new InvalidOperationException("Připojení k Todoistu se mezitím změnilo.");
+        if (source != todoist || demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
         taskSections = sections.ToDictionary(section => section.Id);
         return sections;
     }
@@ -451,7 +559,8 @@ internal sealed class AppState
 
     private async Task<string?> SaveEntryAsync(Entry draft, Entry? original, bool inBatch)
     {
-        if ((!inBatch && batchPending.Contains(draft.Id)) || !pending.Add(draft.Id)) return "Položka se právě ukládá.";
+        if (draft.BlockId is not null || original?.BlockId is not null) return Translate("EditWorkBlockInCalendar");
+        if ((!inBatch && batchPending.Contains(draft.Id)) || !pending.Add(draft.Id)) return Translate("ItemAlreadySaving");
         if (!inBatch)
         {
             ActionError = null;
@@ -460,12 +569,12 @@ internal sealed class AppState
         try
         {
             if (draft.GroupId is not { Length: > 0 } || string.IsNullOrWhiteSpace(draft.Title))
-                throw new InvalidOperationException("Vyberte kalendář nebo projekt a zadejte název.");
+                throw new InvalidOperationException(Translate("ChooseSourceAndEnterName"));
             if (!draft.AllDay && (draft.Start is { } start && TimeZoneInfo.Local.IsInvalidTime(start) ||
                 draft.End is { } end && TimeZoneInfo.Local.IsInvalidTime(end)))
-                throw new InvalidOperationException("Zadaný čas neexistuje kvůli přechodu na letní čas.");
+                throw new InvalidOperationException(Translate("TimeInvalidDueToDaylightSaving"));
             if (original is not null && !CanEdit(original))
-                throw new InvalidOperationException("Tuto položku nelze upravit.");
+                throw new InvalidOperationException(Translate("ItemCannotBeEdited"));
 
             if (demo) demoEdits[draft.Id] = draft;
             else if (draft.IsTask && todoist is { } currentTodoist)
@@ -493,7 +602,7 @@ internal sealed class AppState
                     CalendarChanged?.Invoke();
                 }
             }
-            else throw new InvalidOperationException("Připojte příslušný účet v nastavení.");
+            else throw new InvalidOperationException(Translate("ConnectAccountInSettings"));
             return null;
         }
         catch (Exception ex) { return Api.UserError(ex); }
@@ -505,18 +614,19 @@ internal sealed class AppState
     }
 
     public Task MoveAsync(Entry original, Entry draft) =>
-        SaveAdjustmentAsync(original, draft, "Položku se nepodařilo přesunout.");
+        SaveAdjustmentAsync(original, draft, Translate("MoveItemFailed"));
 
     public Task UpdateTaskAsync(Entry original, Entry draft) =>
-        SaveAdjustmentAsync(original, draft, "Úkol se nepodařilo upravit.");
+        SaveAdjustmentAsync(original, draft, Translate("UpdateTaskFailed"));
 
     public Task ResizeTaskAsync(Entry original, Entry draft) =>
-        SaveAdjustmentAsync(original, draft, "Délku úkolu se nepodařilo změnit.");
+        SaveAdjustmentAsync(original, draft, Translate("ResizeTaskFailed"));
 
     private async Task SaveAdjustmentAsync(Entry original, Entry draft, string failure)
     {
         if (draft == original) return;
-        var error = await SaveAsync(draft, original);
+        var error = original.BlockId is not null && draft.Start is { } start && draft.End is { } end
+            ? SaveWorkBlock(original, start, end, add: false) : await SaveAsync(draft, original);
         if (error is null) return;
         ActionError = failure + " " + error;
         Changed?.Invoke();
@@ -528,7 +638,7 @@ internal sealed class AppState
         Func<Entry, Entry> change, bool moveProject)
     {
         HashSet<string> moved = [];
-        if (batchPending.Count > 0) return (moved, "Hromadný přesun už probíhá.");
+        if (batchPending.Count > 0) return (moved, Translate("BatchMoveAlreadyRunning"));
         var source = todoist;
         var useDemo = demo;
         var originals = selected.ToDictionary(item => item.Id);
@@ -544,7 +654,7 @@ internal sealed class AppState
             {
                 if (useDemo != demo || source != todoist)
                 {
-                    failure ??= "Účet Todoistu se mezitím změnil.";
+                    failure ??= Translate("TodoistAccountChanged");
                     break;
                 }
                 var original = originals[group.Key];
@@ -552,7 +662,7 @@ internal sealed class AppState
                 var error = draft == original ? null : await SaveEntryAsync(draft, original, inBatch: true);
                 if (useDemo != demo || source != todoist)
                 {
-                    failure ??= "Účet Todoistu se mezitím změnil.";
+                    failure ??= Translate("TodoistAccountChanged");
                     break;
                 }
                 if (error is null) moved.UnionWith(group.Select(item => item.Id));
@@ -628,6 +738,8 @@ internal sealed class AppState
 
     public async Task CompleteAsync(Entry item)
     {
+        if (OriginalTask(item) is not { } original) return;
+        item = original;
         if (!item.IsTask || item.Completed || IsPending(item) || !pending.Add(item.Id)) return;
         ActionError = null;
         Changed?.Invoke();
@@ -656,17 +768,18 @@ internal sealed class AppState
                 var newlyCompleted = tasks.Where(task => task.Id != item.Id && closed.Contains(task.Id)).Prepend(item).ToArray();
                 remoteCompleted.RemoveAll(task => closed.Contains(task.Id) && !task.Recurring);
                 tasks.RemoveAll(x => closed.Contains(x.Id));
-                try { completionHistory.Add(newlyCompleted); }
+                try { completionHistory.Add(newlyCompleted.Where(task => task.Start is not null ||
+                    task.Deadline is not null || WorkBlocksFor(task).Count > 0)); }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 {
-                    ActionError = "Úkol je dokončený. Místní historii se nepodařilo uložit.";
+                    ActionError = Translate("SaveCompletionHistoryFailed");
                 }
                 await ReloadTasksAsync();
             }
         }
         catch (Exception ex)
         {
-            if (current == todoist) ActionError = "Úkol se nepodařilo dokončit. " + Api.UserError(ex);
+            if (current == todoist) ActionError = Translate("CompleteTaskFailed") + Api.UserError(ex);
         }
         finally
         {
@@ -684,6 +797,8 @@ internal sealed class CalendarFeed(AppState state, Action changed)
     public List<Entry> Events { get; private set; } = [];
     public string? Error { get; private set; }
     public bool Loading => request is not null;
+
+    public void ClearError() => Error = null;
 
     public void Cancel()
     {

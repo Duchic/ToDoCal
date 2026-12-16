@@ -9,6 +9,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using static ToDoCal.Ui;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal sealed class SearchWindow : Window
@@ -16,7 +18,7 @@ internal sealed class SearchWindow : Window
     private const int ResultLimit = 100;
     private const CompareOptions MatchOptions = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
     private static readonly CompareInfo Comparison = CultureInfo.InvariantCulture.CompareInfo;
-    private static readonly StringComparer TitleOrder = StringComparer.Create(Agenda.Czech, true);
+    private static StringComparer TitleOrder => StringComparer.Create(Localization.Culture, true);
     private readonly AppState state;
     private readonly CalendarFeed feed;
     private readonly EntryActions entryActions;
@@ -40,7 +42,7 @@ internal sealed class SearchWindow : Window
         currentEvents = events.ToArray();
         feed = new(state, UpdateResults);
         Owner = owner;
-        Title = "Hledat · ToDoCal";
+        Title = Translate("SearchTitle");
         Width = 620;
         Height = 535;
         MinWidth = 480;
@@ -61,16 +63,16 @@ internal sealed class SearchWindow : Window
             FontSize = 17, MinHeight = 38, Padding = new(8, 4, 8, 4), Margin = new(0, 5, 0, 8),
             Background = Brush(Surface), Foreground = Brush(Ink), CaretBrush = Brush(Ink), BorderBrush = Brush(Line)
         };
-        AutomationProperties.SetName(query, "Název úkolu nebo události");
+        AutomationProperties.SetName(query, Translate("SearchHint"));
         results = new ListBox
         {
             Background = Brush(Surface), BorderBrush = Brush(Line), Padding = new(4),
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(results, ScrollBarVisibility.Disabled);
-        AutomationProperties.SetName(results, "Výsledky hledání");
-        open = Button("Otevřít detail", () => Accept(false), AccentFill, OnAccent);
-        goTo = Button("Přejít na den", () => Accept(true), Surface, stroke: Line);
+        AutomationProperties.SetName(results, Translate("SearchResults"));
+        open = Button(Translate("OpenDetails"), () => Accept(false), AccentFill, OnAccent);
+        goTo = Button(Translate("GoToDay"), () => Accept(true), Surface, stroke: Line);
         open.IsEnabled = goTo.IsEnabled = false;
         goTo.Margin = new(7, 0, 0, 0);
         var actions = Row(open, goTo);
@@ -78,15 +80,15 @@ internal sealed class SearchWindow : Window
         status.Margin = new(0, 8, 0, 0);
         status.Visibility = Visibility.Collapsed;
 
-        var header = Stack(Text("Název úkolu nebo události", 14, Ink, true), query);
+        var header = Stack(Text(Translate("SearchHint"), 14, Ink, true), query);
         if (state.HasGoogle || state.Demo)
         {
             var scope = Columns(Fill, GridLength.Auto, GridLength.Auto);
             scope.Margin = new(0, 0, 0, 8);
             Put(scope, period, 0);
-            Put(scope, Button("‹", () => ChangePeriod(-12), Backdrop, Ink, "Předchozí období Google Kalendáře",
+            Put(scope, Button("‹", () => ChangePeriod(-12), Backdrop, Ink, Translate("PreviousGoogleCalendarPeriod"),
                 26, new(8, 0, 8, 0), 16), 1);
-            Put(scope, Button("›", () => ChangePeriod(12), Backdrop, Ink, "Další období Google Kalendáře",
+            Put(scope, Button("›", () => ChangePeriod(12), Backdrop, Ink, Translate("NextGoogleCalendarPeriod"),
                 26, new(8, 0, 8, 0), 16), 2);
             header.Children.Add(scope);
         }
@@ -157,7 +159,7 @@ internal sealed class SearchWindow : Window
     private void SetPeriod(DateTime first)
     {
         range = new(first, (first.AddMonths(12) - first).Days);
-        period.Text = $"Google Kalendář · {Agenda.Date(first, "MMM yyyy")} – {Agenda.Date(range.End.AddDays(-1), "MMM yyyy")}";
+        period.Text = Translate("GoogleCalendarDateRange", Agenda.Date(first, "MMM yyyy"), Agenda.Date(range.End.AddDays(-1), "MMM yyyy"));
     }
 
     private void ChangePeriod(int months)
@@ -197,10 +199,10 @@ internal sealed class SearchWindow : Window
 
         foreach (var item in matches.Take(ResultLimit))
         {
-            var source = item.IsTask ? "Todoist" : "Google Kalendář";
+            var source = item.IsTask ? "Todoist" : Translate("GoogleCalendar");
             var schedule = item.Start is { } start
-                ? $"{Agenda.Date(start, "d. M. yyyy")} · {Agenda.Time(item, start.Date)}"
-                : "Bez termínu";
+                ? $"{Agenda.Date(start, Translate("NumericDateFormat"))} · {Agenda.Time(item, start.Date)}"
+                : Translate("NoDate");
             var caption = $"{source} · {item.Source} · {schedule}";
             var row = new ListBoxItem
             {
@@ -218,12 +220,12 @@ internal sealed class SearchWindow : Window
         if (results.SelectedItem is { } active) results.ScrollIntoView(active);
 
         var messages = new List<string>();
-        if (feed.Loading || state.LoadingTasks) messages.Add("Načítám přehled…");
-        if (requestedRange == range && feed.Error is { } calendarError) messages.Add("Google Kalendář · " + calendarError);
+        if (feed.Loading || state.LoadingTasks) messages.Add(Translate("LoadingAgenda"));
+        if (requestedRange == range && feed.Error is { } calendarError) messages.Add(Translate("GoogleCalendarErrorPrefix") + calendarError);
         if (state.TodoistError is { } tasksError) messages.Add("Todoist · " + tasksError);
         if (state.ActionError is { } actionError) messages.Add(actionError);
-        if (matches.Length > ResultLimit) messages.Add($"Zobrazuji prvních {ResultLimit} výsledků. Upřesněte název.");
-        if (matches.Length == 0 && messages.Count == 0) messages.Add("Žádné odpovídající položky.");
+        if (matches.Length > ResultLimit) messages.Add(Translate("SearchResultsTruncated", ResultLimit));
+        if (matches.Length == 0 && messages.Count == 0) messages.Add(Translate("NoSearchResults"));
         status.Text = string.Join("\n", messages);
         status.Visibility = messages.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

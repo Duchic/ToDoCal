@@ -5,9 +5,10 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media;
 using static ToDoCal.Ui;
+
+using static ToDoCal.Localization;
 
 namespace ToDoCal;
 
@@ -43,7 +44,7 @@ internal sealed class EntryEditor : Window
         this.original = original;
         this.task = task;
         Owner = owner;
-        Title = original is null ? task ? "Nový úkol" : "Nová událost" : task ? "Upravit úkol" : "Upravit událost";
+        Title = original is null ? task ? Translate("NewTask") : Translate("NewEvent") : task ? Translate("EditTask") : Translate("EditEvent");
         Width = 505;
         MaxHeight = SystemParameters.WorkArea.Height - 28;
         SizeToContent = SizeToContent.Height;
@@ -51,7 +52,6 @@ internal sealed class EntryEditor : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         FontFamily = new FontFamily("Segoe UI");
-        Language = XmlLanguage.GetLanguage("cs-CZ");
         Background = Brush(Backdrop);
         StyleWindow(this);
         var theme = state.Preferences.DarkMode ? "Dark" : "Light";
@@ -77,8 +77,8 @@ internal sealed class EntryEditor : Window
         var plannedDuration = slot is not null ? end - start : original?.End - original?.Start;
         duration = Input(plannedDuration is { } span
             ? (hasAllDay ? (int)span.TotalDays : (int)span.TotalMinutes).ToString(CultureInfo.InvariantCulture) : "");
-        allDay = Choice(task ? "Bez konkrétního času" : "Celý den", hasAllDay);
-        noDate = Choice("Bez termínu", task && original is { Start: null });
+        allDay = Choice(task ? Translate("NoSpecificTime") : Translate("AllDay"), hasAllDay);
+        noDate = Choice(Translate("NoDate"), task && original is { Start: null });
         if (original?.Recurring == true) noDate.IsEnabled = false;
         group = new ComboBox
         {
@@ -91,43 +91,43 @@ internal sealed class EntryEditor : Window
             ?? groups.FirstOrDefault(x => state.IsVisible(x, task)) ?? groups.FirstOrDefault();
         priority = new ComboBox
         {
-            ItemsSource = new[] { "P1 · Nejvyšší", "P2 · Vysoká", "P3 · Střední", "P4 · Běžná" },
+            ItemsSource = new[] { Translate("PriorityHighest"), Translate("PriorityHigh"), Translate("PriorityMedium"), Translate("PriorityNormal") },
             SelectedIndex = 4 - (original?.Priority ?? 1), FontSize = 14, MinHeight = 32,
             Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
         };
         priority.ItemTemplate = ChoiceTemplate();
 
-        inputs = Stack(Field("Název", title), Field(task ? "Projekt Todoistu" : "Kalendář Google", group));
+        inputs = Stack(Field(Translate("Name"), title), Field(task ? Translate("TodoistProject") : Translate("GoogleCalendarField"), group));
         if (original?.Recurring == true)
         {
-            var hint = Wrap("Změna termínu platí pro tento výskyt.", 12, Muted);
+            var hint = Wrap(Translate("RescheduleThisOccurrence"), 12, Muted);
             hint.Margin = new(0, 7, 0, 0);
             inputs.Children.Add(hint);
         }
         var toggles = task ? Row(noDate, allDay) : Row(allDay);
         toggles.Margin = new(0, 12, 0, 0);
         inputs.Children.Add(toggles);
-        var startFields = Pair(Field(task ? "Termín" : "Začátek", startDay), Field("Čas", startTime));
+        var startFields = Pair(Field(task ? Translate("ScheduledDate") : Translate("Start"), startDay), Field(Translate("Time"), startTime));
         inputs.Children.Add(startFields);
-        var endFields = Pair(Field("Konec", endDay), Field("Čas konce", endTime));
+        var endFields = Pair(Field(Translate("End"), endDay), Field(Translate("EndTime"), endTime));
         if (task)
         {
             var durationField = Stack(durationLabel, duration);
             durationField.Margin = new(0, 8, 0, 0);
             durationLabel.Margin = new(0, 0, 0, 4);
-            inputs.Children.Add(Pair(Field("Priorita", priority), durationField));
+            inputs.Children.Add(Pair(Field(Translate("Priority"), priority), durationField));
         }
         else
         {
             inputs.Children.Add(endFields);
-            inputs.Children.Add(Field("Místo", location));
+            inputs.Children.Add(Field(Translate("Location"), location));
         }
-        inputs.Children.Add(Field("Popis", notes));
+        inputs.Children.Add(Field(Translate("Description"), notes));
         error.Margin = new(0, 10, 0, 0);
         error.Visibility = Visibility.Collapsed;
-        save = Button("Uložit", () => Save(), AccentFill, OnAccent);
+        save = Button(Translate("Save"), () => Save(), AccentFill, OnAccent);
         save.IsDefault = true;
-        close = Button("Zrušit", Close, Surface, stroke: Line);
+        close = Button(Translate("Cancel"), Close, Surface, stroke: Line);
         close.IsCancel = true;
         close.Margin = new(7, 0, 0, 0);
         var buttons = Row(save, close);
@@ -157,7 +157,7 @@ internal sealed class EntryEditor : Window
             ((FrameworkElement)startFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
             ((FrameworkElement)endFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
             duration.IsEnabled = !undated;
-            var label = wholeDay ? "Délka ve dnech" : "Délka v minutách";
+            var label = wholeDay ? Translate("DurationDays") : Translate("DurationMinutes");
             if (durationLabel.Text.Length > 0 && durationLabel.Text != label) duration.Clear();
             durationLabel.Text = label;
             AutomationProperties.SetName(duration, label);
@@ -183,9 +183,9 @@ internal sealed class EntryEditor : Window
     private Entry Read()
     {
         if (string.IsNullOrWhiteSpace(title.Text))
-            throw new InvalidOperationException("Zadejte název.");
+            throw new InvalidOperationException(Translate("EnterName"));
         if (group.SelectedItem is not AgendaGroup target)
-            throw new InvalidOperationException("Vyberte kalendář nebo projekt.");
+            throw new InvalidOperationException(Translate("ChooseSource"));
         var undated = noDate.IsChecked == true;
         var wholeDay = !undated && allDay.IsChecked == true;
         DateTime? start = null;
@@ -197,13 +197,13 @@ internal sealed class EntryEditor : Window
             {
                 end = Combine(endDay, endTime, wholeDay);
                 if (wholeDay) end = end.Value.AddDays(1);
-                if (end <= start) throw new InvalidOperationException("Konec události musí být po začátku.");
+                if (end <= start) throw new InvalidOperationException(Translate("EventEndBeforeStart"));
             }
             else if (!string.IsNullOrWhiteSpace(duration.Text))
             {
                 if (!int.TryParse(duration.Text, out var length) || length < 1 ||
                     length > (wholeDay ? 365 : 525600))
-                    throw new InvalidOperationException("Zadejte délku jako kladné celé číslo do jednoho roku.");
+                    throw new InvalidOperationException(Translate("EnterDurationUpToYear"));
                 end = wholeDay ? start.Value.AddDays(length) : start.Value.AddMinutes(length);
             }
         }
@@ -220,11 +220,11 @@ internal sealed class EntryEditor : Window
     private static DateTime Combine(DatePicker day, TextBox time, bool wholeDay)
     {
         if (day.SelectedDate is not { Year: >= 1900 and <= 9998 } date)
-            throw new InvalidOperationException("Zadejte platné datum.");
+            throw new InvalidOperationException(Translate("EnterValidDate"));
         if (wholeDay) return date.Date;
         if (!TimeOnly.TryParseExact(time.Text.Trim(), ["H:mm", "HH:mm"], CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var clock))
-            throw new InvalidOperationException("Zadejte čas ve formátu 09:30.");
+            throw new InvalidOperationException(Translate("EnterTimeExample"));
         return date.Date.Add(clock.ToTimeSpan());
     }
 

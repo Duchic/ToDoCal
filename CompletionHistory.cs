@@ -32,7 +32,7 @@ internal sealed class CompletionHistory
     public void Add(IEnumerable<Entry> completed)
     {
         var changed = false;
-        foreach (var item in completed.Where(item => item.Start is not null || item.Deadline is not null))
+        foreach (var item in completed)
         {
             entries[Key(item)] = item with { Completed = true };
             changed = true;

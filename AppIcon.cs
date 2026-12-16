@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Media.Imaging;
 
+using static ToDoCal.Localization;
+
 namespace ToDoCal;
 
 internal static class AppIcon
@@ -12,7 +14,7 @@ internal static class AppIcon
     public static BitmapFrame Window => WindowFrame.Value;
 
     public static Stream Open() => typeof(AppIcon).Assembly.GetManifestResourceStream("ToDoCal.ApplicationIcon.ico")
-        ?? throw new InvalidOperationException("V aplikaci chybí ikona ToDoCal.");
+        ?? throw new InvalidOperationException(Translate("MissingAppIcon"));
 
     private static BitmapFrame LoadWindowFrame()
     {
