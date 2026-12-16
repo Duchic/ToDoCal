@@ -148,6 +148,7 @@ internal sealed class AppState
     public GoogleAccount? GoogleAuthorization { get; private set; }
     public bool CanWriteGoogle => demo || GoogleAuthorization?.CanWrite == true;
     public UserSettings Preferences { get; private set; }
+    public IEnumerable<SavedView> SavedViews => (Preferences.SavedViews ?? []).Where(view => view.Demo == Demo);
     public IEnumerable<Entry> Tasks => (demo ? demoEdits.Values.Where(x => x.IsTask && !demoCompleted.Contains(x.Id)) : tasks)
         .Where(IsVisible);
     public IReadOnlyList<AgendaGroup> Calendars => demo ? Agenda.DemoCalendars : calendars;
@@ -217,7 +218,7 @@ internal sealed class AppState
     public void SetCompletedVisibility(bool visible)
     {
         if (visible == Preferences.ShowCompletedTasks) return;
-        var updated = Preferences with { ShowCompletedTasks = visible };
+        var updated = Preferences with { ShowCompletedTasks = visible, ActiveSavedViewId = null };
         updated.Save(settingsPath);
         Preferences = updated;
         CompletedVisibilityChanged?.Invoke();
@@ -270,7 +271,8 @@ internal sealed class AppState
             : Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(id, item.IsTask), true) ?? true;
     }
 
-    private string GroupKey(string id, bool task) => $"{(demo ? "demo" : "live")}/{(task ? "todoist" : "google")}/{id}";
+    private string GroupModePrefix => demo ? "demo/" : "live/";
+    private string GroupKey(string id, bool task) => $"{GroupModePrefix}{(task ? "todoist" : "google")}/{id}";
 
     public void SetGroupVisibility(AgendaGroup group, bool task, bool visible)
     {
@@ -278,7 +280,7 @@ internal sealed class AppState
         {
             Dictionary<string, bool> filters = Preferences.VisibleGroups is { } existing ? new(existing) : [];
             filters[GroupKey(group.Id, task)] = visible;
-            var updated = Preferences with { VisibleGroups = filters };
+            var updated = Preferences with { VisibleGroups = filters, ActiveSavedViewId = null };
             updated.Save(settingsPath);
             Preferences = updated;
             ActionError = null;
@@ -289,6 +291,76 @@ internal sealed class AppState
             ActionError = "Výběr kalendářů a projektů se nepodařilo uložit.";
         }
         Changed?.Invoke();
+    }
+
+    public string? SaveView(string name) => StoreView(
+        new(Guid.NewGuid(), name.Trim(), Demo, CurrentViewFilters(), Preferences.ShowCompletedTasks), apply: true);
+
+    public string? RenameView(SavedView view, string name) => StoreView(view with { Name = name.Trim() }, apply: false);
+
+    public string? UpdateView(SavedView view) => StoreView(view with
+    {
+        VisibleGroups = CurrentViewFilters(), ShowCompletedTasks = Preferences.ShowCompletedTasks
+    }, apply: true);
+
+    public string? UseView(SavedView view) => Preferences.ActiveSavedViewId == view.Id
+        ? null : ApplyView(view, Preferences);
+
+    public string? RemoveView(SavedView view) => SaveViewSettings(Preferences with
+    {
+        SavedViews = Preferences.SavedViews?.Where(saved => saved.Id != view.Id).ToList(),
+        ActiveSavedViewId = Preferences.ActiveSavedViewId == view.Id ? null : Preferences.ActiveSavedViewId
+    });
+
+    private Dictionary<string, bool> CurrentViewFilters()
+    {
+        var filters = (Preferences.VisibleGroups ?? []).Where(pair =>
+            pair.Key.StartsWith(GroupModePrefix, StringComparison.Ordinal)).ToDictionary();
+        foreach (var calendar in Calendars) filters[GroupKey(calendar.Id, false)] = IsVisible(calendar, false);
+        foreach (var project in Projects) filters[GroupKey(project.Id, true)] = IsVisible(project, true);
+        return filters;
+    }
+
+    private string? StoreView(SavedView view, bool apply)
+    {
+        if (view.Name.Length == 0) return "Zadejte název pohledu.";
+        if (SavedViews.Any(saved => saved.Id != view.Id &&
+            string.Equals(saved.Name, view.Name, StringComparison.OrdinalIgnoreCase))) return "Tento název už používá jiný pohled.";
+
+        var views = Preferences.SavedViews?.ToList() ?? [];
+        var index = views.FindIndex(saved => saved.Id == view.Id);
+        if (index >= 0) views[index] = view;
+        else views.Add(view);
+        var updated = Preferences with { SavedViews = views };
+        return apply ? ApplyView(view, updated) : SaveViewSettings(updated);
+    }
+
+    private string? ApplyView(SavedView view, UserSettings updated)
+    {
+        var filters = (Preferences.VisibleGroups ?? []).Where(pair =>
+            !pair.Key.StartsWith(GroupModePrefix, StringComparison.Ordinal)).ToDictionary();
+        foreach (var (key, visible) in view.VisibleGroups) filters[key] = visible;
+        var calendarChanged = !Demo && Calendars.Any(calendar => IsVisible(calendar, false) !=
+            filters.GetValueOrDefault(GroupKey(calendar.Id, false), calendar.Visible));
+        return SaveViewSettings(updated with
+        {
+            VisibleGroups = filters, ShowCompletedTasks = view.ShowCompletedTasks, ActiveSavedViewId = view.Id
+        }, calendarChanged);
+    }
+
+    private string? SaveViewSettings(UserSettings updated, bool calendarChanged = false)
+    {
+        try { updated.Save(settingsPath); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            return "Změnu uloženého pohledu se nepodařilo uložit.";
+        }
+        var completedChanged = Preferences.ShowCompletedTasks != updated.ShowCompletedTasks;
+        Preferences = updated;
+        if (calendarChanged) CalendarChanged?.Invoke();
+        if (completedChanged) CompletedVisibilityChanged?.Invoke();
+        Changed?.Invoke();
+        return null;
     }
 
     public void SetCalendars(GoogleCalendar source, List<AgendaGroup> groups)

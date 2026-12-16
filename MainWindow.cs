@@ -86,7 +86,7 @@ internal sealed class MainWindow : Window
         state.Changed += () => { if (IsVisible) Render(); };
         state.AccountsChanged += async () => await RefreshAsync();
         state.CompletedVisibilityChanged += async () => await state.LoadCompletedAsync(CurrentRange);
-        state.CalendarChanged += async () => await RefreshAsync();
+        state.CalendarChanged += async () => await feed.LoadAsync(CurrentRange);
         state.WorkHoursChanged += () =>
         {
             desiredOffset = WorkStartOffset;
@@ -362,6 +362,7 @@ internal sealed class MainWindow : Window
         accounts.HorizontalContentAlignment = HorizontalAlignment.Left;
         bottom.Children.Add(accounts);
         var sources = Stack(
+            SavedViewPanel.Create(this, state),
             Source("Google Kalendář", Accent, state.Calendars, calendarsExpanded, false),
             Source("Todoist", "#BB4D62", state.Projects, projectsExpanded, true));
         sources.Margin = new(0, 0, 0, 8);
