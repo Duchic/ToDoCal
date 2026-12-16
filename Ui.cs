@@ -241,7 +241,8 @@ internal static class Ui
     public static string ItemDetails(Entry item, DateTime day) => string.Join("\n", new[]
     {
         item.Title, $"{Agenda.Time(item, day)} · {item.Source}", item.Location,
-        item.IsTask ? $"Priorita P{5 - item.Priority}" : null
+        item.IsTask ? $"Priorita P{5 - item.Priority}" : null,
+        item.Deadline is { } date ? $"Dokončit do {Agenda.Date(date, "d. M. yyyy")}" : null
     }.WhereNotEmpty());
 
     private static IEnumerable<string> WhereNotEmpty(this IEnumerable<string?> lines)
@@ -267,6 +268,7 @@ internal static class Ui
         var panel = Stack(title, meta);
         if (item.Location is { Length: > 0 } location) panel.Children.Add(Wrap(location, 14));
         if (item.IsTask) panel.Children.Add(Text($"Priorita P{5 - item.Priority}", 13, Priority(item.Priority).Text, true));
+        if (item.Deadline is { } deadline) panel.Children.Add(Text($"Dokončit do {Agenda.Date(deadline, "d. M. yyyy")}", 13, Muted));
         if (item.Notes is { Length: > 0 } notes)
         {
             var scroll = Scroll(Wrap(notes));

@@ -124,6 +124,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             var groupId = item.Field("project_id") ?? "";
             var source = projects.GetValueOrDefault(groupId)?.Name ?? "Todoist";
             var due = item.TryGetProperty("due", out var dueObject) ? dueObject.Field("date") : null;
+            var deadline = item.TryGetProperty("deadline", out var deadlineObject) ? deadlineObject.Field("date") : null;
             DateTime? start = due is null ? null : Api.ParseDate(due);
             var allDay = due?.Length == 10;
             DateTime? end = null;
@@ -148,9 +149,22 @@ internal sealed class Todoist(string token, HttpClient? http = null)
                 Notes: item.Field("description"), Url: "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id),
                 ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
                 Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
-                DurationWithoutTime: durationWithoutTime);
+                DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
+                SectionId: item.Field("section_id"));
         }, cancel);
         return new(tasks.Values.ToList(), projects.Values.ToList());
+    }
+
+    public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
+    {
+        List<TodoistSection> sections = [];
+        await ForEachAsync("sections", item =>
+        {
+            if (!item.Flag("is_archived") && item.Field("id") is { } id &&
+                item.Field("project_id") is { } project && item.Field("name") is { } name)
+                sections.Add(new(id, project, name));
+        }, cancel);
+        return sections;
     }
 
     public async Task<string> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)
@@ -159,18 +173,16 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         if (original is null || original.Title != draft.Title) args["content"] = draft.Title;
         if (original is null || original.Notes != draft.Notes) args["description"] = draft.Notes ?? "";
         if (original is null || original.Priority != draft.Priority) args["priority"] = draft.Priority;
+        if (draft.Deadline?.Date != original?.Deadline?.Date)
+            args["deadline"] = draft.Deadline is { } deadline ? new { date = Api.Date(deadline) } : null;
 
         JsonElement currentDue = default;
         if (original is null) args["project_id"] = draft.GroupId;
         else
         {
             args["id"] = original.Id;
-            using var fresh = await Api.GetAsync(client, BaseUrl + "tasks/" + Uri.EscapeDataString(original.Id),
-                token, "Todoist", cancel);
-            if (original.Version is { } version && fresh.RootElement.Field("updated_at") is { } currentVersion &&
-                currentVersion != version)
-                throw new InvalidOperationException("Úkol se mezitím změnil. Obnovte přehled a otevřete ho znovu.");
-            if (fresh.RootElement.TryGetProperty("due", out var due)) currentDue = due.Clone();
+            var fresh = await CurrentTaskAsync(original, cancel);
+            fresh.TryGetProperty("due", out currentDue);
         }
 
         if (original is null || original.Start != draft.Start || original.AllDay != draft.AllDay)
@@ -206,24 +218,55 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         if (original is not null && args.Count == 1) return original.Id;
 
         var commandId = (original is null ? Guid.ParseExact(draft.Id, "N") : Guid.NewGuid()).ToString("D");
+        using var json = await SendCommandAsync(original is null ? "item_add" : "item_update", commandId, args,
+            original is null ? draft.Id : null, cancel);
+        if (original is not null) return original.Id;
+        if (json.RootElement.TryGetProperty("temp_id_mapping", out var mapping) && mapping.Field(draft.Id) is { } id)
+            return id;
+        throw new InvalidOperationException("Todoist nepotvrdil identifikátor vytvořeného úkolu. Obnovte přehled.");
+    }
+
+    public async Task MoveAsync(Entry original, Entry target, CancellationToken cancel)
+    {
+        await CurrentTaskAsync(original, cancel);
+        Dictionary<string, object?> args = new() { ["id"] = original.Id };
+        if (target.SectionId is { } section) args["section_id"] = section;
+        else args["project_id"] = target.GroupId;
+        using var result = await SendCommandAsync("item_move", Guid.NewGuid().ToString("D"), args, null, cancel);
+    }
+
+    private async Task<JsonElement> CurrentTaskAsync(Entry original, CancellationToken cancel)
+    {
+        using var fresh = await Api.GetAsync(client, BaseUrl + "tasks/" + Uri.EscapeDataString(original.Id),
+            token, "Todoist", cancel);
+        if (original.Version is { } version && fresh.RootElement.Field("updated_at") is { } currentVersion &&
+            currentVersion != version)
+            throw new InvalidOperationException("Úkol se mezitím změnil. Obnovte přehled a otevřete ho znovu.");
+        return fresh.RootElement.Clone();
+    }
+
+    private async Task<JsonDocument> SendCommandAsync(string type, string commandId,
+        Dictionary<string, object?> args, string? temporaryId, CancellationToken cancel)
+    {
         Dictionary<string, object> command = new()
         {
-            ["type"] = original is null ? "item_add" : "item_update", ["uuid"] = commandId, ["args"] = args
+            ["type"] = type, ["uuid"] = commandId, ["args"] = args
         };
-        if (original is null) command["temp_id"] = draft.Id;
+        if (temporaryId is not null) command["temp_id"] = temporaryId;
         using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "sync");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = new FormUrlEncodedContent([new("commands", JsonSerializer.Serialize(new[] { command }))]);
         using var response = await client.SendAsync(request, cancel);
         Api.Check(response, "Todoist");
         await using var stream = await response.Content.ReadAsStreamAsync(cancel);
-        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancel);
-        if (!json.RootElement.TryGetProperty("sync_status", out var status) || status.Field(commandId) != "ok")
-            throw new InvalidOperationException("Todoist změnu nepřijal. Zkontrolujte termín a oprávnění v projektu.");
-        if (original is not null) return original.Id;
-        if (json.RootElement.TryGetProperty("temp_id_mapping", out var mapping) && mapping.Field(draft.Id) is { } id)
-            return id;
-        throw new InvalidOperationException("Todoist nepotvrdil identifikátor vytvořeného úkolu. Obnovte přehled.");
+        var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancel);
+        if (json.RootElement.TryGetProperty("sync_status", out var status) && status.Field(commandId) == "ok")
+            return json;
+        var premiumOnly = status.ValueKind == JsonValueKind.Object && status.TryGetProperty(commandId, out var error) &&
+            error.Field("error_tag") == "PREMIUM_ONLY";
+        json.Dispose();
+        throw new InvalidOperationException(premiumOnly ? "Tato funkce vyžaduje odpovídající tarif Todoistu."
+            : "Todoist změnu nepřijal. Zkontrolujte zadané údaje a oprávnění v projektu.");
     }
 
     public async Task CompleteAsync(string id, CancellationToken cancel)

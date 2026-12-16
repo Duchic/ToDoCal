@@ -18,6 +18,7 @@ internal sealed class MainWindow : Window
     private const double HourHeight = 54;
     private readonly AppState state;
     private readonly CalendarFeed feed;
+    private readonly EntryActions entryActions;
     private readonly ContentControl frame = new();
     private DateTime focusDate = DateTime.Today;
     private AgendaView view = AgendaView.ThreeDays;
@@ -57,6 +58,7 @@ internal sealed class MainWindow : Window
     public MainWindow(AppState state)
     {
         this.state = state;
+        entryActions = new(this, state);
         desiredOffset = WorkStartOffset;
         feed = new(state, Render);
         Title = "ToDoCal";
@@ -984,6 +986,7 @@ internal sealed class MainWindow : Window
         }
         content.Children.Add(grid);
         EnableDrag(detail, card, item, day);
+        entryActions.Attach(card, item);
         return card;
     }
 
@@ -1098,6 +1101,7 @@ internal sealed class MainWindow : Window
         var box = Box(row, bg, 5);
         box.Margin = new(3, 2, 3, 1);
         EnableDrag(open, box, item, day);
+        entryActions.Attach(box, item);
         return box;
     }
 

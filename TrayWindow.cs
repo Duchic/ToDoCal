@@ -69,6 +69,7 @@ internal sealed class TrayWindow : Window
     private readonly AppState state;
     private readonly Action openAccounts;
     private readonly CalendarFeed feed;
+    private readonly EntryActions entryActions;
     private readonly DockPanel dock = new();
     private readonly ContentControl heading = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ContentControl composer = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -86,6 +87,7 @@ internal sealed class TrayWindow : Window
     {
         this.state = state;
         this.openAccounts = openAccounts;
+        entryActions = new(this, state, dark: true);
         feed = new(state, Render);
         Title = "ToDoCal · Denní přehled";
         Width = 406;
@@ -126,7 +128,7 @@ internal sealed class TrayWindow : Window
         state.EventSaved += feed.ApplyChange;
         Deactivated += (_, _) =>
         {
-            if (!shown) return;
+            if (!shown || entryActions.InDialog || entryActions.IsMenuOpen) return;
             hiddenAt = DateTime.UtcNow;
             Hide();
         };
@@ -181,6 +183,7 @@ internal sealed class TrayWindow : Window
 
     private void Render()
     {
+        if (entryActions.IsMenuOpen) return;
         var day = focusDate;
         var items = Agenda.ForDay(state.GetEntries(new(day, 1), feed.Events), day).ToList();
         var today = day == DateTime.Today;
@@ -428,6 +431,8 @@ internal sealed class TrayWindow : Window
             Put(row, link, 2);
         }
         else Put(row, info, 2);
+        row.Background = System.Windows.Media.Brushes.Transparent;
+        entryActions.Attach(row, item);
         return row;
     }
 
@@ -449,6 +454,7 @@ internal sealed class TrayWindow : Window
             Put(row, Text(Agenda.Time(item, day), 11, LightSecondary), 2);
         var card = Box(row, DarkPanel, 7, new(7, 4, 7, 4));
         card.Margin = new(0, 1, 0, 3);
+        entryActions.Attach(card, item);
         return card;
     }
 }

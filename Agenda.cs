@@ -13,6 +13,7 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
 }
 
 internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects);
+internal sealed record TodoistSection(string Id, string ProjectId, string Name);
 
 internal readonly record struct DayRange(DateTime Start, int Length)
 {
@@ -31,7 +32,8 @@ internal sealed record Entry(
     bool AllDay = false, int Priority = 0, string? Color = null,
     string? Location = null, string? Notes = null, string? Url = null, string? ParentId = null,
     string? GroupId = null, string? RemoteId = null, string? Version = null,
-    bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null)
+    bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
+    DateTime? Deadline = null, string? SectionId = null)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -43,6 +45,16 @@ internal static class Agenda
     public const int ResizeStepMinutes = 5;
     public static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
     public static DateTime WeekStart(DateTime day) => day.Date.AddDays(-((int)day.DayOfWeek + 6) % 7);
+    public static DateTime ThreeDayTarget(DateTime day)
+    {
+        var target = day.Date.AddDays(3);
+        return target.DayOfWeek switch
+        {
+            DayOfWeek.Saturday => target.AddDays(2),
+            DayOfWeek.Sunday => target.AddDays(1),
+            _ => target
+        };
+    }
     public static DateTime MonthStart(DateTime day) => new(day.Year, day.Month, 1);
     public static string Date(DateTime day, string format) => day.ToString(format, Czech);
     public static string Capital(string value) => value.Length == 0 ? value : char.ToUpper(value[0], Czech) + value[1..];

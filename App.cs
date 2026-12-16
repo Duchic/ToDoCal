@@ -276,6 +276,15 @@ internal sealed class AppState
 
     public bool CanEdit(Entry item) => item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
 
+    public async Task<IReadOnlyList<TodoistSection>> TaskSectionsAsync(CancellationToken cancel)
+    {
+        if (demo) return [new("atlas-plan", "Projekt Atlas", "Plán"), new("atlas-realizace", "Projekt Atlas", "Realizace")];
+        var source = todoist ?? throw new InvalidOperationException("Připojte Todoist v nastavení.");
+        var sections = await source.SectionsAsync(cancel);
+        if (source != todoist || demo) throw new InvalidOperationException("Připojení k Todoistu se mezitím změnilo.");
+        return sections;
+    }
+
     public async Task<string?> SaveAsync(Entry draft, Entry? original)
     {
         if (!pending.Add(draft.Id)) return "Položka se právě ukládá.";
@@ -294,9 +303,14 @@ internal sealed class AppState
             if (demo) demoEdits[draft.Id] = draft;
             else if (draft.IsTask && todoist is { } currentTodoist)
             {
-                var id = await currentTodoist.SaveAsync(draft, original, CancellationToken.None);
+                var locationChanged = original is not null && (original.GroupId != draft.GroupId ||
+                    original.SectionId != draft.SectionId || original.ParentId != draft.ParentId);
+                var id = draft.Id;
+                if (locationChanged) await currentTodoist.MoveAsync(original!, draft, CancellationToken.None);
+                else id = await currentTodoist.SaveAsync(draft, original, CancellationToken.None);
                 if (currentTodoist != todoist) return null;
                 taskRequest?.Cancel();
+                if (locationChanged) UpdateSubtaskProjects(draft);
                 tasks.RemoveAll(x => x.Id == id);
                 tasks.Add(draft with { Id = id, RemoteId = id, Version = null,
                     Url = "https://app.todoist.com/app/task/" + Uri.EscapeDataString(id) });
@@ -326,6 +340,9 @@ internal sealed class AppState
     public Task MoveAsync(Entry original, Entry draft) =>
         SaveAdjustmentAsync(original, draft, "Položku se nepodařilo přesunout.");
 
+    public Task UpdateTaskAsync(Entry original, Entry draft) =>
+        SaveAdjustmentAsync(original, draft, "Úkol se nepodařilo upravit.");
+
     public Task ResizeTaskAsync(Entry original, Entry draft) =>
         SaveAdjustmentAsync(original, draft, "Délku úkolu se nepodařilo změnit.");
 
@@ -339,6 +356,20 @@ internal sealed class AppState
     }
 
     public bool IsPending(Entry item) => pending.Contains(item.Id);
+
+    private void UpdateSubtaskProjects(Entry moved)
+    {
+        var childrenByParent = tasks.ToLookup(task => task.ParentId);
+        var visited = new HashSet<string> { moved.Id };
+        var parents = new Queue<string>();
+        parents.Enqueue(moved.Id);
+        while (parents.TryDequeue(out var parent))
+            foreach (var child in childrenByParent[parent])
+                if (visited.Add(child.Id)) parents.Enqueue(child.Id);
+        for (var index = 0; index < tasks.Count; index++)
+            if (visited.Contains(tasks[index].Id))
+                tasks[index] = tasks[index] with { GroupId = moved.GroupId, SectionId = moved.SectionId, Source = moved.Source, Version = null };
+    }
 
     public async Task ReloadTasksAsync()
     {

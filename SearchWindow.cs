@@ -19,6 +19,7 @@ internal sealed class SearchWindow : Window
     private static readonly StringComparer TitleOrder = StringComparer.Create(Agenda.Czech, true);
     private readonly AppState state;
     private readonly CalendarFeed feed;
+    private readonly EntryActions entryActions;
     private readonly Entry[] currentEvents;
     private readonly TextBox query;
     private readonly ListBox results;
@@ -35,6 +36,7 @@ internal sealed class SearchWindow : Window
     public SearchWindow(Window owner, AppState state, DateTime focusDate, IEnumerable<Entry> events)
     {
         this.state = state;
+        entryActions = new(this, state);
         currentEvents = events.ToArray();
         feed = new(state, UpdateResults);
         Owner = owner;
@@ -207,6 +209,7 @@ internal sealed class SearchWindow : Window
                 HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
             AutomationProperties.SetName(row, item.Title + ", " + caption);
+            entryActions.Attach(row, item);
             results.Items.Add(row);
             if (selected is not null && item.Id == selected.Id && item.IsTask == selected.IsTask)
                 results.SelectedItem = row;
@@ -218,6 +221,7 @@ internal sealed class SearchWindow : Window
         if (feed.Loading || state.LoadingTasks) messages.Add("Načítám přehled…");
         if (requestedRange == range && feed.Error is { } calendarError) messages.Add("Google Kalendář · " + calendarError);
         if (state.TodoistError is { } tasksError) messages.Add("Todoist · " + tasksError);
+        if (state.ActionError is { } actionError) messages.Add(actionError);
         if (matches.Length > ResultLimit) messages.Add($"Zobrazuji prvních {ResultLimit} výsledků. Upřesněte název.");
         if (matches.Length == 0 && messages.Count == 0) messages.Add("Žádné odpovídající položky.");
         status.Text = string.Join("\n", messages);
