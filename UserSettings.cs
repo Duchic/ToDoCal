@@ -6,10 +6,12 @@ using System.Text.Json;
 
 namespace ToDoCal;
 
+internal enum ThemeAccent { Purple, Blue, Teal, Green, Orange, Rose }
+
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
     bool HideWeekends = false, int TaskDurationMinutes = UserSettings.DefaultTaskMinutes,
-    int TimelineZoom = UserSettings.DefaultZoom)
+    int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple)
 {
     public const int DefaultZoom = 100;
     public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];
@@ -35,6 +37,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
                 settings = settings with { TaskDurationMinutes = DefaultTaskMinutes };
             if (!TimelineZoomLevels.Contains(settings.TimelineZoom))
                 settings = settings with { TimelineZoom = DefaultZoom };
+            if (!Enum.IsDefined(settings.AccentColor)) settings = settings with { AccentColor = ThemeAccent.Purple };
             return settings;
         }
         catch (IOException) { return new(); }

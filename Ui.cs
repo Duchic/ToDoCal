@@ -1,14 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace ToDoCal;
+
+internal sealed record AccentOption(ThemeAccent Id, string Label, string LightFill, string DarkFill, string DarkText);
 
 internal static class Ui
 {
@@ -19,16 +23,26 @@ internal static class Ui
         TodayTimeline = nameof(TodayTimeline), WeekendFill = nameof(WeekendFill),
         OutsideMonth = nameof(OutsideMonth), CalendarCard = nameof(CalendarCard),
         CalendarText = nameof(CalendarText), CalendarList = nameof(CalendarList), TaskList = nameof(TaskList),
-        DeadlineFill = nameof(DeadlineFill),
-        Dark = "#232334", DarkPanel = "#2D2C40", DarkLine = "#414056",
-        LightText = "#F6F4FF", LightSecondary = "#C4C1D5";
+        DeadlineFill = nameof(DeadlineFill), FocusOutline = nameof(FocusOutline),
+        Dark = nameof(Dark), DarkPanel = nameof(DarkPanel), DarkLine = nameof(DarkLine),
+        LightText = "#F6F4FF", LightSecondary = nameof(LightSecondary);
 
-    private static readonly Dictionary<string, (string Light, string Dark)> Palette = new()
+    public static IReadOnlyList<AccentOption> AccentOptions { get; } =
+    [
+        new(ThemeAccent.Purple, "Fialová", "#5B49C9", "#6950CB", "#BEAEFF"),
+        new(ThemeAccent.Blue, "Modrá", "#245DAA", "#2B66BB", "#9FCBFF"),
+        new(ThemeAccent.Teal, "Tyrkysová", "#126D65", "#10756B", "#8ADCD1"),
+        new(ThemeAccent.Green, "Zelená", "#3D692B", "#47722F", "#B2D895"),
+        new(ThemeAccent.Orange, "Oranžová", "#A0460F", "#A94A13", "#FFBF91"),
+        new(ThemeAccent.Rose, "Růžová", "#A73264", "#AB3B70", "#FFADD0")
+    ];
+
+    private static readonly Dictionary<string, (string Light, string Dark)> DefaultPalette = new()
     {
         [Ink] = ("#242339", "#F2F1FA"),
         [Muted] = ("#626178", "#B6B4CA"),
-        [Accent] = ("#5B49C9", "#BEAEFF"),
-        [AccentFill] = ("#5B49C9", "#6950CB"),
+        [Accent] = (AccentOptions[0].LightFill, AccentOptions[0].DarkText),
+        [AccentFill] = (AccentOptions[0].LightFill, AccentOptions[0].DarkFill),
         [Soft] = ("#ECE9FF", "#352A58"),
         [Surface] = ("#FFFFFF", "#232332"),
         [Backdrop] = ("#F5F5FA", "#191925"),
@@ -44,6 +58,11 @@ internal static class Ui
         [CalendarList] = ("#F4F0FC", "#312942"),
         [TaskList] = ("#FAF9FC", "#292837"),
         [DeadlineFill] = ("#FBEAF0", "#442739"),
+        [FocusOutline] = ("#6B55D7", "#BEAEFF"),
+        [Dark] = ("#232334", "#232334"),
+        [DarkPanel] = ("#2D2C40", "#2D2C40"),
+        [DarkLine] = ("#414056", "#414056"),
+        [LightSecondary] = ("#C4C1D5", "#C4C1D5"),
         ["Priority1Text"] = ("#B62D4E", "#FFACC0"),
         ["Priority1Fill"] = ("#FADEE7", "#532B40"),
         ["Priority2Text"] = ("#9C5419", "#F8C48E"),
@@ -54,30 +73,93 @@ internal static class Ui
         ["Priority4Fill"] = ("#E9E8F0", "#424053")
     };
 
-    private static readonly Dictionary<string, SolidColorBrush> Brushes = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SolidColorBrush> LiteralBrushes = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (SolidColorBrush Source, SolidColorBrush Brush)> ThemeBrushes = new();
+    private static Dictionary<string, (Color Light, Color Dark)> palette = BuildPalette(ThemeAccent.Purple);
+    private static ThemeAccent accentColor;
     private static bool darkMode;
     private static event Action? ThemeChanged;
 
-    public static void ApplyTheme(bool dark)
+    public static void ApplyTheme(bool dark, ThemeAccent accent)
     {
-        if (darkMode == dark) return;
+        if (darkMode == dark && accentColor == accent) return;
+        if (accentColor != accent) palette = BuildPalette(accent);
+        accentColor = accent;
         darkMode = dark;
-        foreach (var (role, colors) in Palette)
-            if (Brushes.TryGetValue(role, out var existing))
-                existing.Color = ParseColor(dark ? colors.Dark : colors.Light);
+        foreach (var (role, brushes) in ThemeBrushes)
+        {
+            var colors = palette[role];
+            brushes.Source.Color = dark ? colors.Dark : colors.Light;
+        }
         ThemeChanged?.Invoke();
+    }
+
+    private static Dictionary<string, (Color Light, Color Dark)> BuildPalette(ThemeAccent accent)
+    {
+        var colors = DefaultPalette.ToDictionary(pair => pair.Key,
+            pair => (Light: ParseColor(pair.Value.Light), Dark: ParseColor(pair.Value.Dark)));
+        if (accent == ThemeAccent.Purple) return colors;
+
+        var option = AccentOptions.Single(value => value.Id == accent);
+        var lightFill = ParseColor(option.LightFill);
+        var darkFill = ParseColor(option.DarkFill);
+        var darkText = ParseColor(option.DarkText);
+        var charcoal = ParseColor("#1D1F24");
+        Color Light(double tint) => Mix(Colors.White, lightFill, tint);
+        Color DarkTint(double tint) => Mix(charcoal, darkText, tint);
+
+        colors[Accent] = (lightFill, darkText);
+        colors[AccentFill] = (lightFill, darkFill);
+        colors[FocusOutline] = (lightFill, darkText);
+        colors[Ink] = (Mix(charcoal, lightFill, .14), Mix(Colors.White, darkText, .12));
+        colors[Muted] = (Mix(ParseColor("#646975"), lightFill, .19), DarkTint(.73));
+        colors[Soft] = (Light(.12), DarkTint(.21));
+        colors[Surface] = (Colors.White, DarkTint(.045));
+        colors[Backdrop] = (Light(.045), charcoal);
+        colors[SidebarFill] = (Light(.07), DarkTint(.072));
+        colors[Line] = (Light(.15), DarkTint(.18));
+        colors[TodayFill] = (Light(.091), DarkTint(.17));
+        colors[TodayTimeline] = (Light(.027), DarkTint(.085));
+        colors[WeekendFill] = (Light(.04), DarkTint(.026));
+        colors[OutsideMonth] = (Light(.055), DarkTint(.022));
+        colors[CalendarCard] = (Light(.13), DarkTint(.21));
+        colors[CalendarText] = (Mix(charcoal, lightFill, .62), Mix(Colors.White, darkText, .48));
+        colors[CalendarList] = (Light(.075), DarkTint(.155));
+        colors[TaskList] = (Light(.031), DarkTint(.09));
+        colors[Dark] = (DarkTint(.059), DarkTint(.059));
+        colors[DarkPanel] = (DarkTint(.115), DarkTint(.115));
+        colors[DarkLine] = (DarkTint(.23), DarkTint(.23));
+        colors[LightSecondary] = (DarkTint(.79), DarkTint(.79));
+        return colors;
+    }
+
+    private static Color Mix(Color from, Color to, double amount)
+    {
+        return Color.FromRgb(Channel(from.R, to.R), Channel(from.G, to.G), Channel(from.B, to.B));
+
+        byte Channel(byte first, byte last) => (byte)Math.Round(first + (last - first) * amount);
     }
 
     private static Color ParseColor(string value) => (Color)ColorConverter.ConvertFromString(value);
 
     public static SolidColorBrush Brush(string value)
     {
-        if (Brushes.TryGetValue(value, out var cached)) return cached;
-        var themed = Palette.TryGetValue(value, out var colors);
-        var brush = new SolidColorBrush(ParseColor(themed ? darkMode ? colors.Dark : colors.Light : value));
-        if (!themed) brush.Freeze();
-        Brushes[value] = brush;
-        return brush;
+        if (ThemeBrushes.TryGetValue(value, out var themed)) return themed.Brush;
+        if (palette.TryGetValue(value, out var colors))
+        {
+            var source = new SolidColorBrush(darkMode ? colors.Dark : colors.Light);
+            var brush = new SolidColorBrush(source.Color);
+            // A bound brush stays live even when WPF seals a control template.
+            BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty,
+                new Binding(nameof(SolidColorBrush.Color)) { Source = source, Mode = BindingMode.OneWay });
+            ThemeBrushes.Add(value, (source, brush));
+            return brush;
+        }
+        if (LiteralBrushes.TryGetValue(value, out var literal)) return literal;
+        literal = new SolidColorBrush(ParseColor(value));
+        literal.Freeze();
+        LiteralBrushes.Add(value, literal);
+        return literal;
     }
 
     [DllImport("dwmapi.dll")]
@@ -191,7 +273,7 @@ internal static class Ui
         var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
         AddTrigger(UIElement.IsMouseOverProperty, true, UIElement.OpacityProperty, 0.78);
         AddTrigger(UIElement.IsEnabledProperty, false, UIElement.OpacityProperty, 0.48);
-        AddTrigger(UIElement.IsKeyboardFocusedProperty, true, Border.BorderBrushProperty, Brush("#8070F5"));
+        AddTrigger(UIElement.IsKeyboardFocusedProperty, true, Border.BorderBrushProperty, Brush(FocusOutline));
         return buttonTemplate = template;
 
         void AddTrigger(DependencyProperty property, object value, DependencyProperty target, object result)

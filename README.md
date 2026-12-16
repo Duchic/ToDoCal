@@ -17,7 +17,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
 - **Ctrl+K** nebo **Hledat** otevře vyhledávání podle názvu v zobrazených kalendářích a projektech. Todoist zahrnuje i otevřené úkoly bez termínu. Pro události Google se prohledává dvanáct měsíců kolem vybraného dne a šipky přepínají období. Klávesou **Enter** otevřete detail, tlačítkem **Přejít na den** otevřete časovou osu položky s termínem.
-- Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim. Volba platí ihned a uloží se pro příští spuštění.
+- Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** můžete přepnout světlý a tmavý režim a samostatně vybrat **Barvu rozhraní**. Obě volby platí ihned a uloží se pro příští spuštění.
 - V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
 - V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.

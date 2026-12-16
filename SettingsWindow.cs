@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -6,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -103,18 +105,43 @@ internal sealed class SettingsWindow : Window
         var light = Option("Světlý", !state.Preferences.DarkMode);
         var dark = Option("Tmavý", state.Preferences.DarkMode);
         var restoring = false;
-        light.Checked += (_, _) => Select(false);
-        dark.Checked += (_, _) => Select(true);
         var options = Row(light, dark);
         options.Margin = new(0, 9, 0, 0);
-        AddCard(Stack(Text("Barevný režim", 16, Ink, true), options, warning));
+        AddCard(Stack(Text("Barevný režim", 16, Ink, true), options));
 
-        void Select(bool darkMode)
+        var choices = new List<(ThemeAccent Accent, Button Button, TextBlock Checkmark)>();
+        var swatches = new UniformGrid { Columns = 3, Margin = new(0, 8, 0, 0) };
+        foreach (var color in AccentOptions)
+        {
+            var button = Button(color.Label, () => Select(state.Preferences.DarkMode, color.Id), Surface,
+                height: 39, padding: new(8, 0, 8, 0), stroke: Line);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Margin = new(0, 0, 6, 6);
+            var label = Columns(GridLength.Auto, Fill, GridLength.Auto);
+            var sample = Box(background: color.LightFill, radius: 8);
+            sample.Width = sample.Height = 16;
+            sample.VerticalAlignment = VerticalAlignment.Center;
+            sample.Margin = new(0, 0, 7, 0);
+            var tick = Text("✓", 12, Accent, true);
+            Put(label, sample, 0);
+            Put(label, Text(color.Label, 13, Ink, true), 1);
+            Put(label, tick, 2);
+            button.Content = label;
+            choices.Add((color.Id, button, tick));
+            swatches.Children.Add(button);
+        }
+        warning.Margin = new(0, 3, 0, 0);
+        AddCard(Stack(Text("Barva rozhraní", 16, Ink, true), swatches, warning));
+        RefreshSelection();
+        light.Checked += (_, _) => Select(false, state.Preferences.AccentColor);
+        dark.Checked += (_, _) => Select(true, state.Preferences.AccentColor);
+
+        void Select(bool darkMode, ThemeAccent accent)
         {
             if (restoring) return;
             try
             {
-                state.SetDarkMode(darkMode);
+                state.SetAppearance(darkMode, accent);
                 warning.Visibility = Visibility.Collapsed;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -124,8 +151,20 @@ internal sealed class SettingsWindow : Window
                 dark.IsChecked = state.Preferences.DarkMode;
                 restoring = false;
                 warning.Text = "Nastavení vzhledu se nepodařilo uložit.";
-                warning.Margin = new(0, 8, 0, 0);
                 warning.Visibility = Visibility.Visible;
+            }
+            RefreshSelection();
+        }
+
+        void RefreshSelection()
+        {
+            foreach (var (accent, button, tick) in choices)
+            {
+                var selected = state.Preferences.AccentColor == accent;
+                button.Background = Brush(selected ? Soft : Surface);
+                button.BorderBrush = Brush(selected ? Accent : Line);
+                tick.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
+                AutomationProperties.SetItemStatus(button, selected ? "Vybráno" : "");
             }
         }
 

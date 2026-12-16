@@ -152,7 +152,7 @@ internal sealed class AppState
     {
         this.settingsPath = settingsPath ?? UserSettings.DefaultPath;
         Preferences = UserSettings.Load(this.settingsPath);
-        Ui.ApplyTheme(Preferences.DarkMode);
+        Ui.ApplyTheme(Preferences.DarkMode, Preferences.AccentColor);
         try
         {
             if (AccountStore.Read<string>("Todoist") is { } token) todoist = new(token);
@@ -163,13 +163,14 @@ internal sealed class AppState
         demo = !HasGoogle && !HasTodoist;
     }
 
-    public void SetDarkMode(bool darkMode)
+    public void SetAppearance(bool darkMode, ThemeAccent accent)
     {
-        if (Preferences.DarkMode == darkMode) return;
-        var updated = Preferences with { DarkMode = darkMode };
+        if (!Enum.IsDefined(accent)) throw new ArgumentOutOfRangeException(nameof(accent));
+        if (Preferences.DarkMode == darkMode && Preferences.AccentColor == accent) return;
+        var updated = Preferences with { DarkMode = darkMode, AccentColor = accent };
         updated.Save(settingsPath);
         Preferences = updated;
-        Ui.ApplyTheme(darkMode);
+        Ui.ApplyTheme(darkMode, accent);
     }
 
     public void SetWorkHours(int start, int end, bool hideWeekends)
