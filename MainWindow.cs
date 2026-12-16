@@ -34,6 +34,8 @@ internal sealed class MainWindow : Window
     private FrameworkElement? dropPreviewTarget;
     private Action? clearDropPreview;
     private Thumb? activeResizeGrip;
+    private Action? cancelTimeSelection;
+    private bool creatingFromTimeline;
     private bool dragging;
     private bool renderAfterDrag;
     private double desiredOffset;
@@ -93,6 +95,12 @@ internal sealed class MainWindow : Window
         state.EventSaved += feed.ApplyChange;
         PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Escape && cancelTimeSelection is { } cancelSelection)
+            {
+                cancelSelection();
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Escape && activeResizeGrip is { } grip)
             {
                 grip.CancelDrag();
@@ -724,7 +732,7 @@ internal sealed class MainWindow : Window
         Details(owner, item, day, state, edit);
     }
 
-    private async Task EditAsync(bool task, Window owner, Entry? item = null)
+    private async Task EditAsync(bool task, Window owner, Entry? item = null, TimelineSlot? slot = null)
     {
         if (!state.Demo && (task ? !state.HasTodoist : !state.CanWriteGoogle))
         {
@@ -747,7 +755,15 @@ internal sealed class MainWindow : Window
             return;
         }
         if (item is not null && !state.CanEdit(item)) return;
-        new EntryEditor(owner, state, task, focusDate, item, groups).ShowDialog();
+        new EntryEditor(owner, state, task, focusDate, item, groups, slot).ShowDialog();
+    }
+
+    private async Task CreateFromTimelineAsync(bool task, TimelineSlot slot)
+    {
+        if (creatingFromTimeline) return;
+        creatingFromTimeline = true;
+        try { await EditAsync(task, this, slot: slot); }
+        finally { creatingFromTimeline = false; }
     }
 
     private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day)
@@ -895,8 +911,7 @@ internal sealed class MainWindow : Window
             var day = weekday[index];
             var selected = day == DateTime.Today;
             var background = selected ? TodayFill : Surface;
-            Put(header, Button(Agenda.Capital(Agenda.Date(day, "ddd d. M.")), () => Navigate(day, AgendaView.Day),
-                background, selected ? Accent : Ink, Agenda.Date(day, "dddd d. MMMM"), height: 45), index + 1);
+            Put(header, TimelineDayHeading(day, daily[index], background), index + 1);
             if (!hasAllDay) continue;
             var strip = Stack();
             var untimed = daily[index].Where(x => x.AllDay).ToArray();
@@ -939,6 +954,37 @@ internal sealed class MainWindow : Window
         };
         dock.Children.Add(viewer);
         return dock;
+    }
+
+    private FrameworkElement TimelineDayHeading(DateTime day, Entry[] entries, string background)
+    {
+        var from = state.Preferences.WorkStartMinutes;
+        var to = state.Preferences.WorkEndMinutes;
+        var available = to - from;
+        var busy = Agenda.BusyDuring(day, entries, from, to).TotalMinutes;
+        var caption = Agenda.Capital(Agenda.Date(day, "ddd d. M."));
+        var hours = $"{Clock(busy)} / {Clock(available)}";
+        var hint = $"{Agenda.Date(day, "dddd d. MMMM")} · Obsazeno {hours} h v pracovní době {Clock(from)}–{Clock(to)}";
+        var heading = Button(caption, () => Navigate(day, AgendaView.Day), background,
+            day == DateTime.Today ? Accent : Ink, hint, 54, new(3, 0, 3, 0));
+        var title = Text(caption, 12, day == DateTime.Today ? Accent : Ink, true);
+        title.TextAlignment = TextAlignment.Center;
+        var amount = Text(hours, 10, Muted);
+        amount.TextAlignment = TextAlignment.Center;
+        var fraction = busy / available;
+        var meter = Columns(new GridLength(fraction, GridUnitType.Star), new GridLength(1 - fraction, GridUnitType.Star));
+        meter.Height = 3;
+        meter.Margin = new(0, 3, 0, 0);
+        Put(meter, Box(background: AccentFill, radius: 2), 0);
+        Put(meter, Box(background: Line, radius: 2), 1);
+        heading.Content = Stack(title, amount, meter);
+        return heading;
+
+        static string Clock(double minutes)
+        {
+            var wholeMinutes = (int)Math.Round(minutes);
+            return $"{wholeMinutes / 60}:{wholeMinutes % 60:00}";
+        }
     }
 
     private FrameworkElement DeadlineStrip(DateTime[] days, ILookup<DateTime, Entry> deadlines)
@@ -1023,10 +1069,12 @@ internal sealed class MainWindow : Window
         for (var halfHour = 0; halfHour < 48; halfHour++)
         {
             var line = Rule();
+            line.IsHitTestVisible = false;
             if (halfHour % 2 == 1) line.Opacity = 0.53;
             Place(line, halfHour * HourHeight / 2, 0);
         }
         var preview = AddTimelineDropPreview(field, day);
+        EnableTimeSelection(field, day, preview);
         var blocks = entries.Select(item =>
         {
             var (start, end) = TimeBounds(item, day);
@@ -1065,6 +1113,72 @@ internal sealed class MainWindow : Window
             Place(clockLine, DateTime.Now.TimeOfDay.TotalHours * HourHeight, 0);
         }
         return ColumnBorder(field);
+    }
+
+    private void EnableTimeSelection(Canvas field, DateTime day, (DrawTimelinePreview Draw, Action Hide) preview)
+    {
+        double? origin = null;
+        var anchor = day;
+        var selecting = false;
+        var doubleClick = false;
+        field.Focusable = true;
+        KeyboardNavigation.SetIsTabStop(field, false);
+        field.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (e.OriginalSource != field || dragging || creatingFromTimeline || Keyboard.Modifiers != ModifierKeys.None ||
+                !field.CaptureMouse()) return;
+            field.Focus();
+            origin = e.GetPosition(field).Y;
+            anchor = Agenda.DropTime(day, origin.Value, HourHeight);
+            selecting = false;
+            doubleClick = e.ClickCount == 2;
+            dragging = true;
+            lastDragScroll = default;
+            cancelTimeSelection = Cancel;
+            e.Handled = true;
+        };
+        field.PreviewMouseMove += (_, e) =>
+        {
+            if (origin is not { } start || e.LeftButton != MouseButtonState.Pressed || doubleClick) return;
+            var position = e.GetPosition(field).Y;
+            if (!selecting && Math.Abs(position - start) < SystemParameters.MinimumVerticalDragDistance) return;
+            selecting = true;
+            Draw(Agenda.SelectTime(day, anchor, position, HourHeight));
+            if (timeScroll is { } viewer) ScrollDuringDrag(viewer, e.GetPosition(viewer).Y);
+            e.Handled = true;
+        };
+        field.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (origin is null) return;
+            e.Handled = true;
+            if (!selecting && !doubleClick) { Cancel(); return; }
+            var slot = selecting ? Agenda.SelectTime(day, anchor, e.GetPosition(field).Y, HourHeight) : new(anchor);
+            if (selecting) Draw(slot);
+            Release();
+            entryActions.OpenCreationMenu(slot, task => _ = CreateFromTimelineAsync(task, slot), Finish);
+        };
+        field.LostMouseCapture += (_, _) => { if (origin is not null) Cancel(); };
+
+        void Draw(TimelineSlot slot) => preview.Draw(new Entry("", "Nová položka", "", slot.Start, slot.End), slot.Start);
+
+        void Release()
+        {
+            origin = null;
+            cancelTimeSelection = null;
+            if (field.IsMouseCaptured) field.ReleaseMouseCapture();
+        }
+
+        void Finish()
+        {
+            preview.Hide();
+            FinishDrag();
+        }
+
+        void Cancel()
+        {
+            Release();
+            Finish();
+        }
     }
 
     private static double CardHeight(double start, double end) => Math.Max(1, end - start - 2);

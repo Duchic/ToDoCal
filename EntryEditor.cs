@@ -37,7 +37,7 @@ internal sealed class EntryEditor : Window
     private bool saving;
 
     public EntryEditor(Window owner, AppState state, bool task, DateTime focusDate, Entry? original,
-        IReadOnlyList<AgendaGroup> groups)
+        IReadOnlyList<AgendaGroup> groups, TimelineSlot? slot = null)
     {
         this.state = state;
         this.original = original;
@@ -60,9 +60,9 @@ internal sealed class EntryEditor : Window
             Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")
         });
 
-        var start = original?.Start ?? focusDate.Date.AddHours(9);
-        var end = original?.End ?? start.AddHours(1);
-        var hasAllDay = original?.AllDay ?? task;
+        var start = original?.Start ?? slot?.Start ?? focusDate.Date.AddHours(9);
+        var end = original?.End ?? slot?.End ?? start.AddMinutes(task && slot is not null ? state.Preferences.TaskDurationMinutes : 60);
+        var hasAllDay = original?.AllDay ?? (task && slot is null);
         title = Input(original?.Title ?? "");
         notes = Input(original?.Notes ?? "");
         notes.AcceptsReturn = true;
@@ -74,8 +74,8 @@ internal sealed class EntryEditor : Window
         endDay = DateInput(hasAllDay && !task ? end.AddDays(-1) : end);
         startTime = Input(Agenda.Date(start, "HH:mm"));
         endTime = Input(Agenda.Date(end, "HH:mm"));
-        var originalDuration = original?.End - original?.Start;
-        duration = Input(originalDuration is { } span
+        var plannedDuration = slot is not null ? end - start : original?.End - original?.Start;
+        duration = Input(plannedDuration is { } span
             ? (hasAllDay ? (int)span.TotalDays : (int)span.TotalMinutes).ToString(CultureInfo.InvariantCulture) : "");
         allDay = Choice(task ? "Bez konkrétního času" : "Celý den", hasAllDay);
         noDate = Choice("Bez termínu", task && original is { Start: null });

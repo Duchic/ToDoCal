@@ -14,6 +14,7 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
 
 internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects);
 internal sealed record TodoistSection(string Id, string ProjectId, string Name);
+internal readonly record struct TimelineSlot(DateTime Start, DateTime? End = null);
 
 internal readonly record struct DayRange(DateTime Start, int Length)
 {
@@ -68,6 +69,32 @@ internal static class Agenda
     {
         var minutes = Math.Clamp(Math.Floor(position / hourHeight * 4) * 15, 0, 23 * 60 + 45);
         return day.AddMinutes(minutes);
+    }
+
+    public static TimelineSlot SelectTime(DateTime day, DateTime anchor, double position, double hourHeight)
+    {
+        var units = Math.Clamp(Math.Round(position / hourHeight * 4, MidpointRounding.AwayFromZero), 0, 96);
+        var edge = day.AddMinutes(units * 15);
+        if (edge < anchor) return new(edge, anchor);
+        return new(anchor, edge > anchor ? edge : anchor.AddMinutes(15));
+    }
+
+    public static TimeSpan BusyDuring(DateTime day, IEnumerable<Entry> entries, int workStart, int workEnd)
+    {
+        var startOfWork = day.Date.AddMinutes(workStart);
+        var endOfWork = day.Date.AddMinutes(workEnd);
+        var coveredUntil = startOfWork;
+        var busy = TimeSpan.Zero;
+        foreach (var item in entries.Where(item => !item.AllDay && item.Start is not null).OrderBy(item => item.Start))
+        {
+            var start = item.Start!.Value > coveredUntil ? item.Start.Value : coveredUntil;
+            var end = TimelineEnd(item);
+            if (end > endOfWork) end = endOfWork;
+            if (end <= start) continue;
+            busy += end - start;
+            coveredUntil = end;
+        }
+        return busy;
     }
 
     public static DateTime TimelineEnd(Entry item)

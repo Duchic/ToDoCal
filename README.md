@@ -21,6 +21,8 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
 - V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
+- Dvojklikem do volného místa na časové ose vyberete začátek nové položky. Tažením z volného místa vyberete i délku. Poté zvolíte **Nová událost** nebo **Nový úkol** a doplníte předvyplněný formulář.
+- Záhlaví dne na časové ose ukazuje obsazený čas vůči nastaveným pracovním hodinám. Překryvy událostí a úkolů se započítají jednou. Termíny dokončení a položky bez konkrétního času do vytížení nevstupují.
 - Pravým kliknutím na položku ji přeplánujete na zítřek, za tři dny, na pondělí příštího týdne nebo na vybrané datum. Připadne-li volba **Za 3 dny** na víkend, použije se pondělí. Úkolům Todoistu můžete také měnit prioritu, nastavit samostatný termín dokončení a přesunout je do jiného projektu nebo sekce.
 - Termíny dokončení mají v kalendáři růžovou vlaječku. Na časové ose jsou v řádku **Dokončit do**, v měsíci přímo v příslušném dni. Vlaječka otevře detail úkolu.
 - Časovou osu přiblížíte tlačítky **−** a **+** nebo pomocí **Ctrl + kolečko myši** nad osou. Kliknutí na procenta vrátí měřítko na 100 %.
