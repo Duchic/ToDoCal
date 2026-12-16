@@ -35,7 +35,7 @@ internal sealed class MainWindow : Window
     private Action? clearDropPreview;
     private Thumb? activeResizeGrip;
     private Action? cancelTimeSelection;
-    private bool creatingFromTimeline;
+    private bool creatingFromCalendar;
     private bool dragging;
     private bool renderAfterDrag;
     private double desiredOffset;
@@ -741,7 +741,7 @@ internal sealed class MainWindow : Window
         Details(owner, item, day, state, edit);
     }
 
-    private async Task EditAsync(bool task, Window owner, Entry? item = null, TimelineSlot? slot = null)
+    private async Task EditAsync(bool task, Window owner, Entry? item = null, TimelineSlot? slot = null, DateTime? day = null)
     {
         if (!state.Demo && (task ? !state.HasTodoist : !state.CanWriteGoogle))
         {
@@ -764,15 +764,15 @@ internal sealed class MainWindow : Window
             return;
         }
         if (item is not null && !state.CanEdit(item)) return;
-        new EntryEditor(owner, state, task, focusDate, item, groups, slot).ShowDialog();
+        new EntryEditor(owner, state, task, day ?? focusDate, item, groups, slot).ShowDialog();
     }
 
-    private async Task CreateFromTimelineAsync(bool task, TimelineSlot slot)
+    private async Task CreateFromCalendarAsync(bool task, DateTime day, TimelineSlot? slot = null)
     {
-        if (creatingFromTimeline) return;
-        creatingFromTimeline = true;
-        try { await EditAsync(task, this, slot: slot); }
-        finally { creatingFromTimeline = false; }
+        if (creatingFromCalendar) return;
+        creatingFromCalendar = true;
+        try { await EditAsync(task, this, slot: slot, day: day); }
+        finally { creatingFromCalendar = false; }
     }
 
     private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day)
@@ -1135,7 +1135,7 @@ internal sealed class MainWindow : Window
         KeyboardNavigation.SetIsTabStop(field, false);
         field.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (e.OriginalSource != field || dragging || creatingFromTimeline || Keyboard.Modifiers != ModifierKeys.None ||
+            if (e.OriginalSource != field || dragging || creatingFromCalendar || Keyboard.Modifiers != ModifierKeys.None ||
                 !field.CaptureMouse()) return;
             field.Focus();
             origin = e.GetPosition(field).Y;
@@ -1165,7 +1165,7 @@ internal sealed class MainWindow : Window
             var slot = selecting ? Agenda.SelectTime(day, anchor, e.GetPosition(field).Y, HourHeight) : new(anchor);
             if (selecting) Draw(slot);
             Release();
-            entryActions.OpenCreationMenu(slot, task => _ = CreateFromTimelineAsync(task, slot), Finish);
+            entryActions.OpenCreationMenu(slot.Start, task => _ = CreateFromCalendarAsync(task, day, slot), slot, Finish);
         };
         field.LostMouseCapture += (_, _) => { if (origin is not null) Cancel(); };
 
@@ -1476,6 +1476,7 @@ internal sealed class MainWindow : Window
             DockPanel.SetDock(header, Dock.Top);
             cell.Children.Add(header);
             var agenda = Stack();
+            agenda.Background = Brushes.Transparent;
             foreach (var item in deadlines[day]) agenda.Children.Add(DeadlineRow(item, day));
             foreach (var item in Agenda.ForDay(items, day)) agenda.Children.Add(ItemRow(item, day, false));
             var scroll = Scroll(agenda);
@@ -1483,6 +1484,21 @@ internal sealed class MainWindow : Window
             cell.Children.Add(scroll);
             var border = Box(cell, bg, stroke: Line);
             border.BorderThickness = new(1, 1, 0, 0);
+            border.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ClickCount != 2 || dragging || creatingFromCalendar || Keyboard.Modifiers != ModifierKeys.None ||
+                    (e.OriginalSource != agenda && e.OriginalSource != border) || !border.CaptureMouse()) return;
+                e.Handled = true;
+            };
+            border.PreviewMouseLeftButtonUp += (_, e) =>
+            {
+                if (!border.IsMouseCaptured) return;
+                border.ReleaseMouseCapture();
+                e.Handled = true;
+                var target = border.InputHitTest(e.GetPosition(border));
+                if (target == agenda || target == border)
+                    entryActions.OpenCreationMenu(day, task => _ = CreateFromCalendarAsync(task, day));
+            };
             EnableDayDrop(border, day);
             Put(month, border, index % 7, index / 7);
         }

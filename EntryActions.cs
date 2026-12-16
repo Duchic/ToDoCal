@@ -26,17 +26,21 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         element.ContextMenuOpening += (_, _) => Populate(item);
     }
 
-    public void OpenCreationMenu(TimelineSlot slot, Action<bool> create, Action dismiss)
+    public void OpenCreationMenu(DateTime day, Action<bool> create, TimelineSlot? slot = null, Action? dismiss = null)
     {
         var choices = new ContextMenu { PlacementTarget = owner, Placement = PlacementMode.MousePoint };
         choices.Resources.MergedDictionaries.Add(Theme(state.Preferences.DarkMode));
-        var times = Agenda.Date(slot.Start, "HH:mm");
-        if (slot.End is { } end)
-            times += "–" + (end.Date == slot.Start.Date ? Agenda.Date(end, "HH:mm") : "24:00");
-        choices.Items.Add(new MenuItem { Header = $"{Agenda.Date(slot.Start, "ddd d. M.")} · {times}", IsEnabled = false });
+        var heading = Agenda.Date(day, "ddd d. M.");
+        if (slot is { } time)
+        {
+            heading += " · " + Agenda.Date(time.Start, "HH:mm");
+            if (time.End is { } end)
+                heading += "–" + (end.Date == time.Start.Date ? Agenda.Date(end, "HH:mm") : "24:00");
+        }
+        choices.Items.Add(new MenuItem { Header = heading, IsEnabled = false });
         choices.Items.Add(Command("Nová událost", () => create(false), Glyph("\uE787", Accent)));
         choices.Items.Add(Command("Nový úkol", () => create(true), Glyph("\uE73E", Accent)));
-        choices.Closed += (_, _) => dismiss();
+        choices.Closed += (_, _) => dismiss?.Invoke();
         choices.IsOpen = true;
     }
 
