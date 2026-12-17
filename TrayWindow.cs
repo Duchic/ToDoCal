@@ -277,6 +277,15 @@ internal sealed class TrayWindow : Window
         if (tasks.Count == 0)
             body.Children.Add(Empty(state.LoadingTasks ? Translate("LoadingTasks") :
                 state.HasTodoist || state.Demo ? Translate("NoTasks") : Translate("ConnectTodoistFromMainWindow")));
+        if (state.LastCompletedTask is { } last && state.CanReopen(last))
+        {
+            var undo = Button(Translate("UndoCompletion"), () => _ = state.ReopenAsync(last), DarkPanel, LightText,
+                Translate("ReopenNamedTask", last.Title), height: 27, stroke: DarkLine);
+            undo.HorizontalAlignment = HorizontalAlignment.Left;
+            undo.Margin = new(0, 4, 0, 3);
+            undo.IsEnabled = !state.IsPending(last);
+            body.Children.Add(undo);
+        }
         foreach (var error in new[] { state.ActionError, feed.Error, state.TodoistError }.OfType<string>())
             body.Children.Add(Empty(error, "#FFADBC"));
         var scroll = Scroll(body);

@@ -138,6 +138,7 @@ internal sealed class AppState
     private CancellationTokenSource? completedRequest;
     private List<Entry> tasks = [];
     private List<Entry> remoteCompleted = [];
+    private readonly Dictionary<string, (Entry Occurrence, Entry Next)> recurringCompletions = [];
     private CompletionHistory completionHistory;
     private string? workBlockAccount;
     private List<WorkBlock> demoBlocks = [];
@@ -162,6 +163,7 @@ internal sealed class AppState
     public string? TodoistError { get; private set; }
     public string? StorageError { get; }
     public string? ActionError { get; private set; }
+    public Entry? LastCompletedTask { get; private set; }
     public bool LoadingTasks => taskRequest is not null;
     public bool HasTodoist => todoist is not null;
     public bool HasGoogle => google is not null;
@@ -321,6 +323,8 @@ internal sealed class AppState
         completedRequest?.Cancel();
         completedRequest = null;
         demo = enabled;
+        LastCompletedTask = null;
+        recurringCompletions.Clear();
         ActionError = null;
         AccountsChanged?.Invoke();
         Changed?.Invoke();
@@ -532,6 +536,16 @@ internal sealed class AppState
         (start >= range.Start || entry.End is { } end && end > range.Start);
 
     public bool CanEdit(Entry item) => !item.Completed && item.Editable && (item.IsTask ? demo || HasTodoist : CanWriteGoogle);
+
+    public bool CanReopen(Entry item)
+    {
+        if (!item.IsTask || !item.Completed || !item.Editable) return false;
+        if (demo) return demoCompleted.Contains(item.Id);
+        if (!HasTodoist) return false;
+        if (!item.Recurring) return !tasks.Any(task => task.Id == item.Id);
+        return recurringCompletions.TryGetValue(item.Id, out var saved) && saved.Occurrence.Start == item.Start &&
+            tasks.Any(task => task.Id == item.Id && task.Recurring && task.Start == saved.Next.Start && task.Version == saved.Next.Version);
+    }
 
     public bool CanPlanWorkBlocks(Entry item) => item.IsTask && !item.Recurring && CanEdit(item) && !IsPending(item);
 
@@ -809,13 +823,19 @@ internal sealed class AppState
         var current = todoist;
         try
         {
-            if (demo) demoCompleted.Add(item.Id);
+            if (demo)
+            {
+                demoCompleted.Add(item.Id);
+                LastCompletedTask = item with { Completed = true };
+            }
             else if (current is not null)
             {
                 await current.CompleteAsync(item.Id, CancellationToken.None);
                 if (current != todoist || demo) return;
                 taskRequest?.Cancel();
                 completedRequest?.Cancel();
+                recurringCompletions.Remove(item.Id);
+                LastCompletedTask = item with { Completed = true };
                 HashSet<string> closed = [item.Id];
                 if (!item.Recurring)
                 {
@@ -838,11 +858,63 @@ internal sealed class AppState
                     ActionError = Translate("SaveCompletionHistoryFailed");
                 }
                 await ReloadTasksAsync();
+                if (!demo && current == todoist && item.Recurring && item.Start is not null &&
+                    tasks.FirstOrDefault(task => task.Id == item.Id) is { Recurring: true, Start: not null } next && next.Start != item.Start)
+                    recurringCompletions[item.Id] = (item, next);
             }
         }
         catch (Exception ex)
         {
             if (current == todoist) ActionError = Translate("CompleteTaskFailed") + Api.UserError(ex);
+        }
+        finally
+        {
+            pending.Remove(item.Id);
+            Changed?.Invoke();
+        }
+    }
+
+    public async Task ReopenAsync(Entry item)
+    {
+        if (!CanReopen(item) || IsPending(item) || !pending.Add(item.Id)) return;
+        var current = todoist;
+        var key = CompletionHistory.Key(item);
+        ActionError = null;
+        Changed?.Invoke();
+        try
+        {
+            if (demo) demoCompleted.Remove(item.Id);
+            else if (current is not null)
+            {
+                var original = remoteCompleted.Concat(completionHistory.Entries)
+                    .FirstOrDefault(task => CompletionHistory.Key(task) == key) ?? item;
+                if (item.Recurring)
+                {
+                    if (!recurringCompletions.TryGetValue(item.Id, out var saved)) return;
+                    await current.UndoRecurringCompletionAsync(saved.Occurrence, saved.Next, CancellationToken.None);
+                }
+                else await current.ReopenAsync(item.Id, CancellationToken.None);
+                if (current != todoist || demo) return;
+
+                taskRequest?.Cancel();
+                completedRequest?.Cancel();
+                recurringCompletions.Remove(item.Id);
+                remoteCompleted.RemoveAll(task => CompletionHistory.Key(task) == key);
+                tasks.RemoveAll(task => task.Id == item.Id);
+                tasks.Add(original with { Completed = false, BlockId = null, Version = null });
+                await ReloadTasksAsync();
+                if (current != todoist || demo) return;
+                try { completionHistory.Remove(tasks.Prepend(original)); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    ActionError = Translate("RemoveCompletionHistoryFailed");
+                }
+            }
+            if (LastCompletedTask is { } last && CompletionHistory.Key(last) == key) LastCompletedTask = null;
+        }
+        catch (Exception ex)
+        {
+            if (current == todoist) ActionError = Translate("ReopenTaskFailed", Api.UserError(ex));
         }
         finally
         {

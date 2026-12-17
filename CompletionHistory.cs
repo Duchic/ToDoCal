@@ -42,6 +42,13 @@ internal sealed class CompletionHistory
 
     public static (string Id, DateTime? Occurrence) Key(Entry item) => (item.Id, item.Recurring ? item.Start : null);
 
+    public void Remove(IEnumerable<Entry> reopened)
+    {
+        var changed = false;
+        foreach (var item in reopened) changed |= entries.Remove(Key(item));
+        if (changed) Save();
+    }
+
     private void Save()
     {
         if (path is null) return;

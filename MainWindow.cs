@@ -563,19 +563,28 @@ internal sealed class MainWindow : Window
         var count = Translate("AgendaCounts", items.Count(x => !x.IsTask), items.Where(x => x.IsTask && !x.Completed).DistinctBy(x => x.Id).Count());
         var completed = items.Where(x => x.Completed).DistinctBy(x => x.Id).Count();
         if (completed > 0) count += Translate("CompletedCountSuffix", completed);
-        var grid = Columns(Fill, GridLength.Auto);
+        var grid = Columns(Fill, GridLength.Auto, GridLength.Auto);
         grid.Margin = new(21, 5, 21, 7);
         var status = errors.Length > 0 ? string.Join("  •  ", errors)
             : feed.Loading || state.LoadingTasks ? Translate("LoadingAgenda") : count;
         var label = Wrap(status, 12, errors.Length > 0 ? Danger : Muted);
         label.MinHeight = 27;
         Put(grid, label, 0);
+        if (state.LastCompletedTask is { } last && state.CanReopen(last) &&
+            !items.Any(item => item.Completed && CompletionHistory.Key(item) == CompletionHistory.Key(last)))
+        {
+            var undo = Button(Translate("UndoCompletion"), () => _ = state.ReopenAsync(last), Surface, Accent,
+                Translate("ReopenNamedTask", last.Title), height: 28, stroke: Line);
+            undo.Margin = new(8, 0, 0, 0);
+            undo.IsEnabled = !state.IsPending(last);
+            Put(grid, undo, 1);
+        }
         if (state.HasTodoist || state.Demo || planningOpen)
         {
             var drawerButton = Button(Translate("TaskPlanningCount", planningCount), TogglePlanning,
                 planningOpen ? Soft : Backdrop, planningOpen ? Accent : Muted, Translate("TaskPlanningPanel"), height: 28);
             AutomationProperties.SetItemStatus(drawerButton, planningOpen ? Translate("PanelOpen") : Translate("PanelClosed"));
-            Put(grid, drawerButton, 1);
+            Put(grid, drawerButton, 2);
         }
         return grid;
     }

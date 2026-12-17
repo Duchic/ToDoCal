@@ -1150,4 +1150,22 @@ Přetažením úkol naplánujete</value>
   <data name="SaveCalendarFontSizesFailed" xml:space="preserve">
     <value>Velikost textu se nepodařilo uložit.</value>
   </data>
+  <data name="ReopenTask" xml:space="preserve">
+    <value>Vrátit mezi aktivní</value>
+  </data>
+  <data name="ReopenNamedTask" xml:space="preserve">
+    <value>Vrátit mezi aktivní: {0}</value>
+  </data>
+  <data name="ReopenTaskFailed" xml:space="preserve">
+    <value>Úkol se nepodařilo vrátit mezi aktivní. {0}</value>
+  </data>
+  <data name="UndoCompletion" xml:space="preserve">
+    <value>Vrátit dokončení</value>
+  </data>
+  <data name="OlderRecurringCompletion" xml:space="preserve">
+    <value>Tento výskyt už nelze vrátit. Vrátit lze poslední dokončení provedené v ToDoCal během aktuálního spuštění.</value>
+  </data>
+  <data name="RemoveCompletionHistoryFailed" xml:space="preserve">
+    <value>Úkol je opět aktivní. Místní historii se nepodařilo aktualizovat.</value>
+  </data>
 </root>

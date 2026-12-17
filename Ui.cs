@@ -359,18 +359,27 @@ internal static class Ui
 
     public static FrameworkElement Check(Entry task, AppState state, bool dark = false)
     {
+        var busy = state.IsPending(task);
         if (task.Completed)
         {
+            if (state.CanReopen(task))
+            {
+                var reopen = Button(busy ? "…" : "✓", () => _ = state.ReopenAsync(task),
+                    CompletedFill, Muted, Translate("ReopenNamedTask", task.Title), 20, new Thickness(0), 12, Line);
+                reopen.Width = 20;
+                reopen.IsEnabled = !busy;
+                return reopen;
+            }
             var tick = Text("✓", 12, Muted, true);
             tick.TextAlignment = TextAlignment.Center;
             var status = Box(tick, CompletedFill, 5, stroke: Line);
             status.Width = status.Height = 20;
             status.VerticalAlignment = VerticalAlignment.Center;
             AutomationProperties.SetName(status, Translate("CompletedTask", task.Title));
+            if (task.Recurring) status.ToolTip = Translate("OlderRecurringCompletion");
             return status;
         }
         var tone = Priority(task.Priority);
-        var busy = state.IsPending(task);
         var action = task.BlockId is null ? Translate("Complete") : Translate("CompleteWholeTask");
         var check = Button(busy ? "…" : "", () => _ = state.CompleteAsync(task),
             dark ? tone.DarkFill : tone.Fill, dark ? LightText : tone.Text,
@@ -457,6 +466,8 @@ internal static class Ui
         }
         if (item.IsTask && !item.Completed)
             buttons.Children.Add(Button(Translate("Complete"), () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
+        else if (state.CanReopen(item))
+            buttons.Children.Add(Button(Translate("ReopenTask"), () => { _ = state.ReopenAsync(item); details.Close(); }, AccentFill, OnAccent));
         buttons.Children.Add(Button(Translate("Close"), details.Close, Backdrop));
         var layout = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);

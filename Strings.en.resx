@@ -1150,4 +1150,22 @@ Drag to schedule this task</value>
   <data name="SaveCalendarFontSizesFailed" xml:space="preserve">
     <value>Could not save the text size.</value>
   </data>
+  <data name="ReopenTask" xml:space="preserve">
+    <value>Reopen task</value>
+  </data>
+  <data name="ReopenNamedTask" xml:space="preserve">
+    <value>Reopen task: {0}</value>
+  </data>
+  <data name="ReopenTaskFailed" xml:space="preserve">
+    <value>Could not reopen the task. {0}</value>
+  </data>
+  <data name="UndoCompletion" xml:space="preserve">
+    <value>Undo completion</value>
+  </data>
+  <data name="OlderRecurringCompletion" xml:space="preserve">
+    <value>This occurrence can no longer be reopened. You can undo the latest completion you made in ToDoCal during the current session.</value>
+  </data>
+  <data name="RemoveCompletionHistoryFailed" xml:space="preserve">
+    <value>The task is active again. Could not update its local history.</value>
+  </data>
 </root>

@@ -58,9 +58,9 @@ internal static class SubtaskPanel
             panel.Visibility = loading || failed || tasks.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             heading.Text = tasks.Length == 0 ? Translate("Subtasks") :
                 Translate("SubtaskProgress", tasks.Count(task => task.Completed), tasks.Length);
-            status.Text = loading ? Translate("LoadingCompletedSubtasks") : failed ? Translate("SubtaskHistoryUnavailable") : "";
-            status.Visibility = loading || failed ? Visibility.Visible : Visibility.Collapsed;
-            status.Foreground = Brush(failed ? Danger : Muted);
+            status.Text = state.ActionError ?? (loading ? Translate("LoadingCompletedSubtasks") : failed ? Translate("SubtaskHistoryUnavailable") : "");
+            status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            status.Foreground = Brush(failed || state.ActionError is not null ? Danger : Muted);
             list.Children.Clear();
             foreach (var task in tasks)
             {

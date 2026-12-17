@@ -359,9 +359,31 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             : Translate("TodoistRejectedChange"));
     }
 
-    public async Task CompleteAsync(string id, CancellationToken cancel)
+    public Task CompleteAsync(string id, CancellationToken cancel) => ChangeCompletionAsync(id, "close", cancel);
+
+    public Task ReopenAsync(string id, CancellationToken cancel) => ChangeCompletionAsync(id, "reopen", cancel);
+
+    public async Task UndoRecurringCompletionAsync(Entry occurrence, Entry next, CancellationToken cancel)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "tasks/" + Uri.EscapeDataString(id) + "/close");
+        var fresh = await CurrentTaskAsync(next, cancel);
+        if (occurrence.Start is not { } previous || !fresh.TryGetProperty("due", out var due) ||
+            !due.Flag("is_recurring") || due.Field("date") is not { } date || Api.ParseDate(date) != next.Start ||
+            due.Field("string") is not { } pattern)
+            throw new InvalidOperationException(Translate("TaskChangedSinceLoaded"));
+
+        var zone = due.Field("timezone");
+        var previousDate = occurrence.AllDay ? Api.Date(previous) : zone is null ? Api.FloatingTime(previous) :
+            new DateTimeOffset(previous).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var restoredDue = new Dictionary<string, object?> { ["date"] = previousDate, ["string"] = pattern, ["is_recurring"] = true };
+        if (zone is not null) restoredDue["timezone"] = zone;
+        if (due.Field("lang") is { } language) restoredDue["lang"] = language;
+        using var result = await SendCommandAsync("item_update_date_complete", Guid.NewGuid().ToString("D"),
+            new() { ["id"] = occurrence.Id, ["due"] = restoredDue, ["is_forward"] = 0 }, null, cancel);
+    }
+
+    private async Task ChangeCompletionAsync(string id, string action, CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "tasks/" + Uri.EscapeDataString(id) + "/" + action);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request, cancel);
         Api.Check(response, "Todoist");
