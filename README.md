@@ -1,83 +1,81 @@
-# ToDoCal pro Windows
+# ToDoCal for Windows
 
-Google Kalendář a Todoist v jednom desktopovém přehledu s českým a anglickým rozhraním. Po prvním spuštění si lze vše vyzkoušet s ukázkovými daty.
+ToDoCal puts Google Calendar events and Todoist tasks on the same calendar. Plan your day in a desktop window or full screen, then use the Windows system tray for a quick look at what’s next.
 
-## Spuštění
+**[Download ToDoCal.exe for Windows x64](https://github.com/Duchic/ToDoCal/releases/latest/download/ToDoCal.exe)** · [Release notes](https://github.com/Duchic/ToDoCal/releases)
 
-Otevřete `dist/ToDoCal.exe`. Sestavení je určené pro Windows x64 s [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+Run the downloaded file to get started. It includes the .NET runtime and opens with demo data until you connect an account. To switch the interface to English, open the gear menu and choose **Vzhled → Jazyk → English**.
 
-Ze zdrojů lze aplikaci spustit příkazem `dotnet run` z této složky. Pro sestavení spustitelné verze použijte .NET 10 SDK a příkaz:
+## Screenshots
 
-```powershell
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
-```
+### Three-day timeline and task planning
 
-## Ovládání
+![ToDoCal in English showing a three-day timeline with Google Calendar events, Todoist tasks and the task planning panel](docs/screenshots/timeline.jpg)
 
-- Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
-- **Agenda** zobrazuje souvislý seznam na 14 dní. Šipky posouvají zobrazené období po 14 dnech. V měsíční mřížce tlačítko **+ další** otevře úplný seznam položek vybraného dne.
-- Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
-- **Ctrl+K** nebo **Hledat** otevře vyhledávání podle názvu v zobrazených kalendářích a projektech. Todoist zahrnuje i otevřené úkoly bez termínu. Pro události Google se prohledává dvanáct měsíců kolem vybraného dne a šipky přepínají období. Klávesou **Enter** otevřete detail, tlačítkem **Přejít na den** otevřete časovou osu položky s termínem.
-- Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** lze přepnout mezi režimy **Světlý**, **Tmavý** a **Černý** a samostatně vybrat **Barvu rozhraní**. Černý režim používá neutrální pozadí. Obě volby platí ihned a uloží se pro příští spuštění.
-- V **Nastavení → Vzhled → Jazyk** přepnete mezi **Češtinou** a **English**. Jazyk se změní ihned a uloží se pro příští spuštění.
-- V **Nastavení → Vzhled → Velikost textu v kalendáři** nastavíte jednu velikost pro pohledy **Den**, **3 dny** a **Týden** a druhou pro **Měsíc**. Změny se projeví ihned a uloží se.
-- V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
-- V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
-- V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.
-- Dvojklikem do volného místa na časové ose vyberete začátek nové položky. Tažením z volného místa vyberete i délku. Poté zvolíte **Nová událost** nebo **Nový úkol** a doplníte předvyplněný formulář.
-- V měsíčním pohledu dvojklikněte na číslo dne nebo do volného místa v jeho buňce. Nabídka otevře formulář nové události nebo úkolu s předvyplněným datem.
-- Záhlaví dne na časové ose ukazuje obsazený čas vůči nastaveným pracovním hodinám. Překryvy událostí a úkolů se započítají jednou. Termíny dokončení a položky bez konkrétního času do vytížení nevstupují.
-- Pravým kliknutím na položku ji přeplánujete na zítřek, za tři dny, na pondělí příštího týdne nebo na vybrané datum. Připadne-li volba **Za 3 dny** na víkend, použije se pondělí. Úkolům Todoistu můžete také měnit prioritu, nastavit samostatný termín dokončení a přesunout je do jiného projektu nebo sekce.
-- Termíny dokončení mají v kalendáři růžovou vlaječku. Na časové ose jsou v řádku **Dokončit do**, v měsíci přímo v příslušném dni. Vlaječka otevře detail úkolu.
-- Časovou osu přiblížíte tlačítky **−** a **+** nebo pomocí **Ctrl + kolečko myši** nad osou. Kliknutí na procenta vrátí měřítko na 100 %.
-- Větší karty Todoistu na časové ose ukazují projekt, sekci a štítky podle dostupného místa. Úplné údaje jsou v detailu a v nápovědě po najetí na kartu.
-- Přetáhněte kartu na jiné datum v měsíci nebo na nový čas v denním, třídenním a týdenním přehledu. V měsíci se zvýrazní cílový den a zůstane původní čas. Na časové ose náhled ukazuje cílové místo a čas zarovnaný na čtvrthodinu. U opakované položky se přesune konkrétní výskyt.
-- Délku úkolu s konkrétním časem změníte tažením za úchyt u spodního okraje v krocích po pěti minutách. Během tahu vidíte nový konec. Klávesou **Esc** změnu zrušíte.
-- Jednorázový úkol Todoistu rozdělíte přes **Přidat pracovní blok** v detailu nebo v nabídce pravého tlačítka. ToDoCal převezme případný původní čas do prvního bloku. Každý blok má vlastní datum, čas a délku a lze ho přesunout, upravit nebo odebrat. Bloky se ukládají do ToDoCal na tomto počítači. Fajfka na kartě dokončí celý úkol.
-- Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
-- V levém panelu u **Uložených pohledů** klikněte na **+** a pojmenujte aktuální výběr. Pohled si zapamatuje kalendáře, projekty a zobrazení dokončených úkolů. Kliknutím na jeho název výběr obnovíte. Nabídka **⋯** umožňuje pohled aktualizovat, přejmenovat nebo odebrat.
-- Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
-- **Ctrl + Alt + T** otevře rychlé přidání úkolu i v jiné aplikaci, pokud zkratku už nepoužívá jiný program. Stejná akce je v nabídce ikony ToDoCal u hodin.
-- V přehledu u hodin přidáte položku do Todoistu pomocí **+ Úkol**. Vyberte projekt a případně datum. Tlačítko **Vybraný den** doplní datum z otevřeného přehledu. Úkol s prázdným termínem najdete v panelu **Plánování úkolů → Bez termínu**.
-- Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
-- Detail úkolu ukazuje jeho podúkoly z Todoistu a počet dokončených. Podúkol můžete dokončit samostatně přímo z detailu.
-- Dokončené úkoly mají v denním, třídenním, týdenním i měsíčním kalendáři fajfku a tlumenou kartu. Zobrazení přepnete v **Nastavení → Plánování**. Jednotlivé výskyty opakovaných úkolů dokončené v ToDoCal se ukládají do místní historie.
-- Kliknutím na fajfku u hotového úkolu nebo přes **Vrátit mezi aktivní** v detailu úkol znovu otevřete v Todoistu. Pokud hotový úkol v aktuálním přehledu není vidět, poslední změnu můžete vrátit tlačítkem **Vrátit dokončení**. U opakovaného úkolu lze vrátit poslední výskyt dokončený v aktuálním spuštění ToDoCal, dokud jeho další termín zůstává stejný.
-- Tlačítko **Plánování úkolů** pod hlavním přehledem vysune zprava panel se záložkami **Bez termínu**, **Bez času** a **Po termínu**. V záložce **Bez času** najdete dnešní a budoucí úkoly s termínem bez hodiny. Úkoly z dřívějších dnů jsou v záložce **Po termínu**. Přetažením na časovou osu nastavíte datum i čas, přetažením do měsíce změníte datum. Úkoly s datem bez času se v denním přehledu zobrazí nad časovou osou.
-- V plánovacím panelu klikněte na **Vybrat více**, označte úkoly a přes **Přesunout** vyberte společné datum nebo cílový projekt a sekci.
-- Plánovací panel umí úkoly řadit podle data, priority nebo délky a seskupovat podle projektu. Volby se ukládají.
-- Zavřením hlavního okna zůstane aplikace u hodin. Úplně ji ukončíte pravým kliknutím na ikonu a volbou **Ukončit ToDoCal**.
+### Monthly calendar
 
-## Připojení účtů
+![ToDoCal in English showing a monthly calendar with events, Todoist tasks and a deadline flag](docs/screenshots/month.jpg)
 
-### Google Kalendář
+### Daily overview in the system tray
 
-Pokud verze obsahuje konfiguraci OAuth vydavatele, v ToDoCal klikněte na **Připojení účtů → Přihlásit přes Google**. V prohlížeči vyberte účet, povolte čtení kalendářů a událostí a vraťte se do aplikace.
+![ToDoCal’s English system tray popup showing calendar events and Todoist tasks with priority checkboxes and project names](docs/screenshots/tray.jpg)
 
-Verzi bez přibalené konfigurace lze připojit pomocí vlastního klienta:
+The screenshots use demo data.
 
-1. V [Google Cloud Console](https://console.cloud.google.com/) vytvořte nebo vyberte vlastní projekt a povolte [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
-2. V Google Auth Platform nastavte údaje aplikace a publikum. Pokud projekt používá režim testování, přidejte svůj účet do testovacích uživatelů. U externí aplikace v testovacím režimu Google obvykle vyžaduje nové přihlášení po sedmi dnech. [Podmínky platnosti tokenů](https://developers.google.com/identity/protocols/oauth2#expiration)
-3. V sekci [Clients](https://console.cloud.google.com/auth/clients) vytvořte klienta OAuth 2.0 typu **Desktop app** a stáhněte jeho konfigurační soubor JSON.
-4. V ToDoCal otevřete **Připojení účtů → Vybrat soubor JSON**. Vyberte stažený soubor a dokončete přihlášení v prohlížeči.
+## Features
 
-Při prvním připojení se ToDoCal řídí viditelností kalendářů v Google Kalendáři. Výběr pak můžete změnit v levém panelu ToDoCal. Přístup můžete odebrat v [nastavení účtu Google](https://myaccount.google.com/connections).
+| Feature | What you can do |
+| --- | --- |
+| **Calendar views** | See one day, three days or a week on the timeline, browse a month in a traditional grid, or scan the next 14 days in Agenda. |
+| **Create and reschedule** | Add events and tasks from the toolbar or directly from the calendar. Drag items to change the date or time, preview the destination before dropping, and resize timed Todoist tasks from the bottom edge. |
+| **Todoist planning** | Drag tasks from the planning panel’s undated, untimed and overdue lists onto the calendar. Sort or group the list, select several tasks at once, and move them to another date, project or section. |
+| **Task details and shortcuts** | See priorities, labels, sections, subtasks and deadlines. Right-click a task to change its priority, deadline, project or section, or to move it to tomorrow, three days ahead, next Monday or a date you choose. Calendar events offer the same date shortcuts. |
+| **Local work blocks** | Split a one-off Todoist task across several dates or time slots. Each block keeps its own start and duration in ToDoCal on this PC. |
+| **Completion history** | Check off tasks directly in the calendar or tray. Completed tasks remain visible as muted cards when enabled, and you can click the checkmark to reopen a task. **Undo completion** restores the last task if its card is hidden. For a recurring task, you can undo the latest occurrence completed during the current app session while the next occurrence remains unchanged. |
+| **Filters and search** | Choose which calendars and projects are visible, save your filter combinations, and search events and tasks by title, including open Todoist tasks without dates. |
+| **Daily workload** | Set your working hours and see how much of each workday is booked. Overlapping items count once. You can also hide weekends in the weekly view. |
+| **System tray** | Browse one day at a time near the Windows clock, see task priorities and projects, check off tasks and add new ones. The app keeps running in the tray when you close the main window. |
+| **Appearance and language** | Switch between light, dark and black themes, choose an accent colour, and set separate font sizes for the timeline and month view. The interface supports English and Czech. |
 
-Pro vytváření, přesouvání a úpravy událostí zvolte **Nastavení → Připojení účtů → Povolit úpravy**. Google zobrazí nový souhlas. ToDoCal k zápisu potřebuje také vaše oprávnění upravovat události v konkrétním kalendáři.
+## Connect your accounts
 
-#### Sestavení s tlačítkem Přihlásit přes Google
+### Google Calendar
 
-Vydavatel vytvoří klienta typu **Desktop app** jednou a při sestavení použije jeho soubor JSON. Do spustitelného souboru se přibalí identita desktopového klienta. Přihlášení jednotlivých uživatelů probíhá až při spuštění aplikace na jejich počítačích.
+The GitHub release uses a Google OAuth client you configure in your own Google Cloud project. After you select its JSON file in ToDoCal, sign-in and consent take place in your web browser.
 
-```powershell
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:GoogleOAuthClientFile="C:/cesta/client_secret.json" -o dist
-```
+1. Choose or create a project in [Google Cloud Console](https://console.cloud.google.com/) and enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
+2. Set up branding and the OAuth audience in **Google Auth Platform**. For an external app in testing, add the Google account you intend to use to the test users.
+3. In [Clients](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Desktop app** and download its JSON file.
+4. In ToDoCal, open **Accounts**, choose **Choose JSON file**, select the file and approve calendar access in the browser. Enable **Allow editing** if you want to create, edit or move events in calendars where you have write access.
 
-V Google Auth Platform aplikace žádá `https://www.googleapis.com/auth/calendar.calendarlist.readonly` a buď `https://www.googleapis.com/auth/calendar.events.readonly` pro čtení, nebo `https://www.googleapis.com/auth/calendar.events` po výběru **Povolit úpravy**. Pro veřejnou distribuci nastavte publikum a dokončete ověření Googlu, pokud ho projekt vyžaduje. [Ověření aplikací Google OAuth](https://support.google.com/cloud/answer/13463073)
+Google can require you to sign in again after seven days when your external OAuth app is in testing. [Google OAuth token expiry](https://developers.google.com/identity/protocols/oauth2#expiration)
 
 ### Todoist
 
-1. Otevřete v Todoistu **Nastavení → Integrace → Vývojář** a zkopírujte osobní API token. [Dokumentace Todoistu](https://developer.todoist.com/)
-2. V ToDoCal otevřete **Připojení účtů**, vložte token a klikněte na **Připojit Todoist**.
+1. In Todoist, open **Settings → Integrations → Developer** and copy your personal API token. [Todoist API documentation](https://developer.todoist.com/)
+2. In ToDoCal, open **Accounts**, paste the token and choose **Connect Todoist**.
 
-Přístupové údaje se ukládají do Správce přihlašovacích údajů Windows pro aktuálního uživatele. Kalendář a otevřené úkoly zůstávají během běhu v paměti aplikace.
+ToDoCal stores account credentials for the current Windows user in Windows Credential Manager. Calendar and active task data are held in memory while the app runs. Preferences, work blocks and local completion history are stored on this PC.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `F11` | Toggle full screen |
+| `Esc` | Leave full screen or close the active popup |
+| `F5` | Refresh connected data |
+| `Ctrl+K` | Search for an event or task |
+| `Ctrl` + mouse wheel | Zoom the timeline |
+| `Ctrl+Alt+T` | Open quick task entry from another app when the shortcut is available |
+
+To quit the app, right-click its system tray icon and choose **Exit ToDoCal**.
+
+## Build from source
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Run `dotnet run` from the repository root, or build a self-contained executable with the following command.
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o dist
+```
+
+Distributors who manage their own Google OAuth app can pass `-p:GoogleOAuthClientFile="C:/path/to/client_secret.json"` to bundle their desktop client configuration and enable **Sign in with Google**. Before distributing such a build, check Google’s audience and verification requirements. [Google OAuth app verification](https://support.google.com/cloud/answer/13463073)
