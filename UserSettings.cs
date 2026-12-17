@@ -17,7 +17,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple,
     bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null,
     Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech,
-    AppTheme? Theme = null)
+    AppTheme? Theme = null, PlanningOrder TaskOrder = PlanningOrder.Date, bool GroupTasksByProject = false)
 {
     [JsonIgnore]
     public AppTheme AppearanceMode => Theme ?? (DarkMode ? AppTheme.Dark : AppTheme.Light);
@@ -52,6 +52,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
             if (!Enum.IsDefined(settings.AccentColor)) settings = settings with { AccentColor = ThemeAccent.Purple };
             if (settings.Theme is { } theme && !Enum.IsDefined(theme)) settings = settings with { Theme = null };
             if (!Enum.IsDefined(settings.Language)) settings = settings with { Language = AppLanguage.Czech };
+            if (!Enum.IsDefined(settings.TaskOrder)) settings = settings with { TaskOrder = PlanningOrder.Date };
             if (settings.SavedViews is { } views)
             {
                 settings = settings with

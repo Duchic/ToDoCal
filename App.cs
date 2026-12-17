@@ -35,11 +35,15 @@ internal sealed class App : Application
         var main = new MainWindow(state);
         var mini = new TrayWindow(state, ActivateMain, OpenAccounts);
         main.TrayRequested += mini.Toggle;
+        using var shortcut = new GlobalTaskShortcut(main, mini.ShowQuickEntry);
         using var iconStream = AppIcon.Open();
         using var icon = new System.Drawing.Icon(iconStream, Forms.SystemInformation.SmallIconSize);
         using var tray = new Forms.NotifyIcon { Icon = icon, Text = Translate("TrayTitle"), Visible = true };
         using var menu = new Forms.ContextMenuStrip();
         var dailyOverview = menu.Items.Add(Translate("DailyOverview"), null, (_, _) => mini.Toggle());
+        var quickAdd = new Forms.ToolStripMenuItem(Translate("QuickAddTask"), null, (_, _) => mini.ShowQuickEntry());
+        menu.Items.Add(quickAdd);
+        menu.Opening += (_, _) => quickAdd.ShortcutKeyDisplayString = shortcut.Registered ? GlobalTaskShortcut.DisplayName : "";
         var openToDoCal = menu.Items.Add(Translate("OpenToDoCal"), null, (_, _) => ShowMain());
         var accounts = menu.Items.Add(Translate("Accounts"), null, (_, _) =>
         {
@@ -52,6 +56,7 @@ internal sealed class App : Application
         {
             tray.Text = Translate("TrayTitle");
             dailyOverview.Text = Translate("DailyOverview");
+            quickAdd.Text = Translate("QuickAddTask");
             openToDoCal.Text = Translate("OpenToDoCal");
             accounts.Text = Translate("Accounts");
             exit.Text = Translate("ExitToDoCal");
@@ -82,6 +87,7 @@ internal sealed class App : Application
         Exit += (_, _) =>
         {
             timer.Stop();
+            shortcut.Dispose();
             tray.Visible = false;
         };
         Run(main);
@@ -199,6 +205,7 @@ internal sealed class AppState
         updated.Save(settingsPath);
         Preferences = updated;
         Ui.ApplyTheme(mode, accent);
+        Changed?.Invoke();
     }
 
     public void SetLanguage(AppLanguage language)
@@ -253,6 +260,23 @@ internal sealed class AppState
         updated.Save(settingsPath);
         Preferences = updated;
         CompletedVisibilityChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
+    public void SetPlanningOrder(PlanningOrder order, bool groupByProject)
+    {
+        var updated = Preferences with { TaskOrder = order, GroupTasksByProject = groupByProject };
+        if (updated == Preferences) return;
+        try
+        {
+            updated.Save(settingsPath);
+            Preferences = updated;
+            ActionError = null;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ActionError = Translate("SavePlanningOrderFailed");
+        }
         Changed?.Invoke();
     }
 
@@ -439,6 +463,33 @@ internal sealed class AppState
 
         bool VisibleInRange(Entry item) => IsVisible(item) && (ScheduledCards(item, range).Any() ||
             item.Deadline is { } deadline && deadline.Date >= range.Start && deadline.Date < range.End);
+    }
+
+    public IEnumerable<Entry> Subtasks(Entry parent, IEnumerable<Entry> archived)
+    {
+        var known = demo ? demoEdits.Values.Select(task => task with { Completed = demoCompleted.Contains(task.Id) })
+            : tasks.Concat(completionHistory.Entries).Concat(remoteCompleted).Concat(archived);
+        return known.Where(task => task.IsTask && task.ParentId == parent.Id).DistinctBy(task => task.Id);
+    }
+
+    public async Task<List<Entry>> LoadCompletedSubtasksAsync(Entry parent, CancellationToken cancel)
+    {
+        if (demo || todoist is not { } current) return [];
+        var subtasks = await current.LoadCompletedSubtasksAsync(parent, projects, cancel);
+        return !demo && todoist == current ? subtasks : [];
+    }
+
+    public async Task RefreshOpenSubtasksAsync(Entry parent, CancellationToken cancel)
+    {
+        if (demo || todoist is not { } current) return;
+        var previous = tasks.Where(task => task.ParentId == parent.Id).ToArray();
+        var updated = await current.LoadOpenSubtasksAsync(parent, projects, cancel);
+        if (demo || todoist != current || cancel.IsCancellationRequested ||
+            !previous.SequenceEqual(tasks.Where(task => task.ParentId == parent.Id))) return;
+        tasks.RemoveAll(task => task.ParentId == parent.Id && !IsPending(task));
+        var known = tasks.Select(task => task.Id).ToHashSet();
+        tasks.AddRange(updated.Where(task => !IsPending(task) && known.Add(task.Id)));
+        Changed?.Invoke();
     }
 
     public async Task LoadCompletedAsync(DayRange range)
@@ -769,7 +820,7 @@ internal sealed class AppState
                 var newlyCompleted = tasks.Where(task => task.Id != item.Id && closed.Contains(task.Id)).Prepend(item).ToArray();
                 remoteCompleted.RemoveAll(task => closed.Contains(task.Id) && !task.Recurring);
                 tasks.RemoveAll(x => closed.Contains(x.Id));
-                try { completionHistory.Add(newlyCompleted.Where(task => task.Start is not null ||
+                try { completionHistory.Add(newlyCompleted.Where(task => task.ParentId is not null || task.Start is not null ||
                     task.Deadline is not null || WorkBlocksFor(task).Count > 0)); }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 {

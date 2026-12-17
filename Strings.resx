@@ -1090,4 +1090,49 @@ Přetažením úkol naplánujete</value>
   <data name="SaveLanguageFailed" xml:space="preserve">
     <value>Nastavení jazyka se nepodařilo uložit.</value>
   </data>
+  <data name="Subtasks" xml:space="preserve">
+    <value>Podúkoly</value>
+  </data>
+  <data name="SubtaskProgress" xml:space="preserve">
+    <value>Podúkoly · {0} z {1} hotové</value>
+  </data>
+  <data name="LoadingCompletedSubtasks" xml:space="preserve">
+    <value>Načítám dokončené podúkoly…</value>
+  </data>
+  <data name="SubtaskHistoryUnavailable" xml:space="preserve">
+    <value>Některé podúkoly se z Todoistu nepodařilo načíst.</value>
+  </data>
+  <data name="AgendaView" xml:space="preserve">
+    <value>Agenda</value>
+  </data>
+  <data name="EmptyAgendaDay" xml:space="preserve">
+    <value>Žádné položky</value>
+  </data>
+  <data name="MoreDayItems" xml:space="preserve">
+    <value>+{0} další</value>
+  </data>
+  <data name="OpenFullDayList" xml:space="preserve">
+    <value>Zobrazit celý den {1} · dalších položek {0}</value>
+  </data>
+  <data name="QuickAddTask" xml:space="preserve">
+    <value>Rychle přidat úkol</value>
+  </data>
+  <data name="PlanningSortLabel" xml:space="preserve">
+    <value>Řadit</value>
+  </data>
+  <data name="SortByDate" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="SortByPriority" xml:space="preserve">
+    <value>Priorita</value>
+  </data>
+  <data name="SortByDuration" xml:space="preserve">
+    <value>Délka</value>
+  </data>
+  <data name="GroupByProject" xml:space="preserve">
+    <value>Seskupit podle projektu</value>
+  </data>
+  <data name="SavePlanningOrderFailed" xml:space="preserve">
+    <value>Řazení úkolů se nepodařilo uložit.</value>
+  </data>
 </root>

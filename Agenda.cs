@@ -7,7 +7,8 @@ using static ToDoCal.Localization;
 
 namespace ToDoCal;
 
-internal enum AgendaView { Day, ThreeDays, Week, Month }
+internal enum AgendaView { Day, ThreeDays, Week, Month, List }
+internal enum PlanningOrder { Date, Priority, Duration }
 internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, bool Writable = true,
     string? Color = null, bool Primary = false)
 {
@@ -44,7 +45,7 @@ internal sealed record Entry(
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
     DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false,
-    Guid? BlockId = null)
+    Guid? BlockId = null, DateTimeOffset? CreatedAt = null)
 {
     public bool IsTask => Priority > 0;
     public bool IsOn(DateTime day) => Start is { } start &&
@@ -163,6 +164,7 @@ internal static class Agenda
         AgendaView.Day => new(day.Date, 1),
         AgendaView.ThreeDays => new(day.Date, 3),
         AgendaView.Week => new(WeekStart(day), hideWeekends ? 5 : 7),
+        AgendaView.List => new(day.Date, 14),
         _ => MonthRange(day)
     };
 
@@ -177,6 +179,19 @@ internal static class Agenda
     public static IEnumerable<Entry> ForDay(IEnumerable<Entry> items, DateTime day) =>
         items.Where(x => x.IsOn(day)).OrderByDescending(x => x.AllDay)
             .ThenBy(x => x.Start).ThenByDescending(x => x.Priority);
+
+    public static IEnumerable<Entry> OrderPlanningTasks(IEnumerable<Entry> tasks, PlanningOrder order)
+    {
+        DateTime DateKey(Entry task) => task.Start ?? task.Deadline ?? DateTime.MaxValue;
+        TimeSpan DurationKey(Entry task) => task.DurationWithoutTime ?? (task.End - task.Start) ?? TimeSpan.MaxValue;
+        var ordered = order switch
+        {
+            PlanningOrder.Priority => tasks.OrderByDescending(task => task.Priority).ThenBy(DateKey),
+            PlanningOrder.Duration => tasks.OrderBy(DurationKey).ThenByDescending(task => task.Priority).ThenBy(DateKey),
+            _ => tasks.OrderBy(DateKey).ThenByDescending(task => task.Priority)
+        };
+        return ordered.ThenBy(task => task.Title, StringComparer.Create(Localization.Culture, true));
+    }
 
     public static string Time(Entry item, DateTime day)
     {

@@ -1090,4 +1090,49 @@ Drag to schedule this task</value>
   <data name="SaveLanguageFailed" xml:space="preserve">
     <value>Could not save the language setting.</value>
   </data>
+  <data name="Subtasks" xml:space="preserve">
+    <value>Subtasks</value>
+  </data>
+  <data name="SubtaskProgress" xml:space="preserve">
+    <value>Subtasks · {0} of {1} complete</value>
+  </data>
+  <data name="LoadingCompletedSubtasks" xml:space="preserve">
+    <value>Loading completed subtasks…</value>
+  </data>
+  <data name="SubtaskHistoryUnavailable" xml:space="preserve">
+    <value>Some subtasks could not be loaded from Todoist.</value>
+  </data>
+  <data name="AgendaView" xml:space="preserve">
+    <value>Agenda</value>
+  </data>
+  <data name="EmptyAgendaDay" xml:space="preserve">
+    <value>No items</value>
+  </data>
+  <data name="MoreDayItems" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="OpenFullDayList" xml:space="preserve">
+    <value>Show the full day for {1} · {0} more items</value>
+  </data>
+  <data name="QuickAddTask" xml:space="preserve">
+    <value>Quick add task</value>
+  </data>
+  <data name="PlanningSortLabel" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="SortByDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="SortByPriority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="SortByDuration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="GroupByProject" xml:space="preserve">
+    <value>Group by project</value>
+  </data>
+  <data name="SavePlanningOrderFailed" xml:space="preserve">
+    <value>Could not save the task order.</value>
+  </data>
 </root>

@@ -77,13 +77,16 @@ internal sealed class TrayWindow : Window
     private readonly ContentControl composer = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock quickStatus = Wrap("", 12, LightSecondary);
     private readonly Button addTask;
+    private readonly Grid footerActions;
     private ScrollViewer? overview;
     private Button? cancelDraft;
+    private TextBox? quickTitle;
     private DateTime focusDate = DateTime.Today;
     private DateTime hiddenAt;
     private DateTime? renderedDay;
     private System.Drawing.Point anchor;
     private bool shown;
+    private bool quickOnly;
 
     public TrayWindow(AppState state, Action showMain, Action openAccounts)
     {
@@ -107,6 +110,7 @@ internal sealed class TrayWindow : Window
         DockPanel.SetDock(heading, Dock.Top);
         dock.Children.Add(heading);
         var actions = Columns(Fill, GridLength.Auto);
+        footerActions = actions;
         var open = Button(Translate("OpenToDoCalShortcut"), () => { Hide(); showMain(); }, DarkPanel, LightText, height: 32);
         open.HorizontalAlignment = HorizontalAlignment.Left;
         Put(actions, open, 0);
@@ -153,6 +157,7 @@ internal sealed class TrayWindow : Window
             if (IsVisible) return;
             shown = false;
             feed.Cancel();
+            if (quickOnly) CloseQuickAdd();
         };
         SizeChanged += (_, _) => { if (shown && IsVisible) DesktopPlacement.AnchorPopup(this, anchor); };
         KeyDown += (_, e) =>
@@ -160,7 +165,7 @@ internal sealed class TrayWindow : Window
             if (e.Key == Key.Escape)
             {
                 if (composer.Content is null) Hide();
-                else if (cancelDraft?.IsEnabled == true) CloseQuickAdd();
+                else if (cancelDraft?.IsEnabled == true) CancelQuickAdd();
                 e.Handled = true;
                 return;
             }
@@ -174,17 +179,44 @@ internal sealed class TrayWindow : Window
     {
         if (shown) { Hide(); return; }
         if ((DateTime.UtcNow - hiddenAt).TotalMilliseconds < 180) return;
+        OpenPopup(quick: false);
+    }
+
+    public void ShowQuickEntry()
+    {
+        if (!shown) OpenPopup(quick: true);
+        else
+        {
+            ConfigurePopup(quick: true);
+            feed.Cancel();
+            Activate();
+        }
+        if (quickTitle is not null) quickTitle.Focus();
+        else _ = OpenQuickAddAsync();
+    }
+
+    private void ConfigurePopup(bool quick)
+    {
+        quickOnly = quick;
+        Title = Translate(quick ? "QuickAddTask" : "TrayTitle");
+        heading.Visibility = footerActions.Visibility = quick ? Visibility.Collapsed : Visibility.Visible;
+        if (overview is not null) overview.Visibility = heading.Visibility;
+    }
+
+    private void OpenPopup(bool quick)
+    {
+        ConfigurePopup(quick);
         anchor = Forms.Cursor.Position;
         focusDate = DateTime.Today;
         MaxHeight = DesktopPlacement.PreparePopup(this, anchor);
         shown = true;
-        _ = RefreshIfOpenAsync();
+        if (!quick) _ = RefreshIfOpenAsync();
         Show();
         DesktopPlacement.AnchorPopup(this, anchor);
         Activate();
     }
 
-    public Task RefreshIfOpenAsync() => !shown ? Task.CompletedTask : feed.LoadAsync(new(focusDate, 1));
+    public Task RefreshIfOpenAsync() => !shown || quickOnly ? Task.CompletedTask : feed.LoadAsync(new(focusDate, 1));
     public void UpdateClock() { if (shown && focusDate == DateTime.Today) Render(); }
     public void OnMidnight(DateTime previous)
     {
@@ -199,7 +231,7 @@ internal sealed class TrayWindow : Window
 
     private void Render()
     {
-        if (entryActions.IsMenuOpen) return;
+        if (entryActions.IsMenuOpen || quickOnly) return;
         var day = focusDate;
         var items = Agenda.ForDay(state.CalendarItems(new(day, 1), feed.Events), day).ToList();
         var today = day == DateTime.Today;
@@ -286,6 +318,7 @@ internal sealed class TrayWindow : Window
 
         var id = Guid.NewGuid().ToString("N");
         var title = QuickInput(Translate("TaskName"));
+        quickTitle = title;
         var due = QuickInput(Translate("OptionalDate"));
         due.ToolTip = Translate("OptionalDateHint");
         var project = new ComboBox
@@ -302,7 +335,7 @@ internal sealed class TrayWindow : Window
         Put(fields, Stack(QuickLabel(Translate("OptionalDateLabel")), due), 2);
         var save = Button(Translate("AddTaskButton"), () => _ = SaveAsync(), AccentFill, OnAccent, height: 30);
         save.IsDefault = true;
-        var cancel = Button(Translate("Cancel"), CloseQuickAdd, Dark, LightText, height: 30);
+        var cancel = Button(Translate("Cancel"), CancelQuickAdd, Dark, LightText, height: 30);
         cancelDraft = cancel;
         cancel.Margin = new(5, 0, 0, 0);
         var useDay = Button(Translate("SelectedDay"), () => due.Text = Agenda.Date(focusDate, Translate("NumericDateFormat")), Dark, LightText,
@@ -361,6 +394,7 @@ internal sealed class TrayWindow : Window
                 return;
             }
             CloseQuickAdd();
+            if (quickOnly) { Hide(); return; }
             SetQuickStatus(start is { } day ? Translate("TaskAddedWithDate", Agenda.Date(day, Translate("NumericDateFormat"))) : Translate("TaskAddedWithoutDate"));
         }
     }
@@ -386,9 +420,16 @@ internal sealed class TrayWindow : Window
     private void CloseQuickAdd()
     {
         cancelDraft = null;
+        quickTitle = null;
         composer.Content = null;
         addTask.Visibility = Visibility.Visible;
         SetQuickStatus(null);
+    }
+
+    private void CancelQuickAdd()
+    {
+        if (quickOnly) Hide();
+        else CloseQuickAdd();
     }
 
     private void SetQuickStatus(string? message, bool error = false)

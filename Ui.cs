@@ -333,6 +333,12 @@ internal static class Ui
         CanContentScroll = false
     };
 
+    public static ResourceDictionary FluentTheme(bool dark) => new()
+    {
+        Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent." +
+            (dark ? "Dark" : "Light") + ".xaml")
+    };
+
     public static (string Text, string Fill, string DarkFill) Priority(int priority) => priority switch
     {
         4 => ("Priority1Text", "Priority1Fill", "#722C46"),
@@ -404,6 +410,7 @@ internal static class Ui
             FontFamily = new FontFamily("Segoe UI"), Background = Brush(Surface)
         };
         StyleWindow(details);
+        details.Resources.MergedDictionaries.Add(FluentTheme(state.Preferences.UsesDarkControls));
         var title = Wrap(item.Title, 23, Ink, true);
         var date = item.Start is null ? "" : Agenda.Date(day, Translate("LongDateFormat")) + " · ";
         var meta = Wrap($"{date}{Agenda.Time(item, day)} · {state.ItemSource(item)}", 13, Muted);
@@ -438,6 +445,7 @@ internal static class Ui
             scroll.Margin = new(0, 12, 0, 0);
             panel.Children.Add(scroll);
         }
+        if (item.IsTask) panel.Children.Add(SubtaskPanel.Create(details, item, state));
         var buttons = Row();
         buttons.Margin = new(0, 18, 0, 0);
         if (edit is not null)
@@ -450,8 +458,11 @@ internal static class Ui
         if (item.IsTask && !item.Completed)
             buttons.Children.Add(Button(Translate("Complete"), () => { _ = state.CompleteAsync(item); details.Close(); }, AccentFill, OnAccent));
         buttons.Children.Add(Button(Translate("Close"), details.Close, Backdrop));
-        panel.Children.Add(buttons);
-        details.Content = Box(panel, padding: new(24));
+        var layout = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        layout.Children.Add(buttons);
+        layout.Children.Add(Scroll(panel));
+        details.Content = Box(layout, padding: new(24));
         details.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) details.Close(); };
         details.ShowDialog();
     }

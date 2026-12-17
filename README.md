@@ -15,6 +15,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 ## Ovládání
 
 - Hlavní okno nabízí časovou osu pro den, tři dny a týden a mřížku pro měsíc. Kliknutím na datum v měsíční mřížce otevřete jeho denní osu. Kliknutí na položku otevře detail.
+- **Agenda** zobrazuje souvislý seznam na 14 dní. Šipky posouvají zobrazené období po 14 dnech. V měsíční mřížce tlačítko **+ další** otevře úplný seznam položek vybraného dne.
 - Klávesou **F11** přepnete celou obrazovku. **Esc** ukončí režim celé obrazovky. **F5** obnoví data. Při spuštěné aplikaci se data automaticky obnovují přibližně po pěti minutách.
 - **Ctrl+K** nebo **Hledat** otevře vyhledávání podle názvu v zobrazených kalendářích a projektech. Todoist zahrnuje i otevřené úkoly bez termínu. Pro události Google se prohledává dvanáct měsíců kolem vybraného dne a šipky přepínají období. Klávesou **Enter** otevřete detail, tlačítkem **Přejít na den** otevřete časovou osu položky s termínem.
 - Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** lze přepnout mezi režimy **Světlý**, **Tmavý** a **Černý** a samostatně vybrat **Barvu rozhraní**. Černý režim používá neutrální pozadí. Obě volby platí ihned a uloží se pro příští spuštění.
@@ -35,11 +36,14 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - Rozbalením **Google Kalendář** nebo **Todoist** vlevo zobrazíte volby jednotlivých kalendářů a projektů. Výběr se ukládá v ToDoCal a používá se i v denním přehledu u hodin.
 - V levém panelu u **Uložených pohledů** klikněte na **+** a pojmenujte aktuální výběr. Pohled si zapamatuje kalendáře, projekty a zobrazení dokončených úkolů. Kliknutím na jeho název výběr obnovíte. Nabídka **⋯** umožňuje pohled aktualizovat, přejmenovat nebo odebrat.
 - Kliknutí na ikonu ToDoCal u hodin otevře dnešní přehled. Šipky posouvají datum po jednom dni. Pokud je ikona skrytá, je v nabídce dalších ikon oznamovací oblasti Windows.
+- **Ctrl + Alt + T** otevře rychlé přidání úkolu i v jiné aplikaci, pokud zkratku už nepoužívá jiný program. Stejná akce je v nabídce ikony ToDoCal u hodin.
 - V přehledu u hodin přidáte položku do Todoistu pomocí **+ Úkol**. Vyberte projekt a případně datum. Tlačítko **Vybraný den** doplní datum z otevřeného přehledu. Úkol s prázdným termínem najdete v panelu **Plánování úkolů → Bez termínu**.
 - Odškrtnutím barevného políčka dokončíte úkol v Todoistu. Barvy označují priority P1 až P4 od červené přes oranžovou a modrou po šedou. U každého úkolu v denním přehledu je název projektu. Dnešní přehled zahrnuje i otevřené úkoly po termínu.
+- Detail úkolu ukazuje jeho podúkoly z Todoistu a počet dokončených. Podúkol můžete dokončit samostatně přímo z detailu.
 - Dokončené úkoly mají v denním, třídenním, týdenním i měsíčním kalendáři fajfku a tlumenou kartu. Zobrazení přepnete v **Nastavení → Plánování**. Jednotlivé výskyty opakovaných úkolů dokončené v ToDoCal se ukládají do místní historie.
 - Tlačítko **Plánování úkolů** pod hlavním přehledem vysune zprava panel se záložkami **Bez termínu**, **Bez času** a **Po termínu**. V záložce **Bez času** najdete dnešní a budoucí úkoly s termínem bez hodiny. Úkoly z dřívějších dnů jsou v záložce **Po termínu**. Přetažením na časovou osu nastavíte datum i čas, přetažením do měsíce změníte datum. Úkoly s datem bez času se v denním přehledu zobrazí nad časovou osou.
 - V plánovacím panelu klikněte na **Vybrat více**, označte úkoly a přes **Přesunout** vyberte společné datum nebo cílový projekt a sekci.
+- Plánovací panel umí úkoly řadit podle data, priority nebo délky a seskupovat podle projektu. Volby se ukládají.
 - Zavřením hlavního okna zůstane aplikace u hodin. Úplně ji ukončíte pravým kliknutím na ikonu a volbou **Ukončit ToDoCal**.
 
 ## Připojení účtů

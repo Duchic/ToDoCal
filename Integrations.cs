@@ -164,6 +164,45 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         return completed.Values.ToList();
     }
 
+    public async Task<List<Entry>> LoadCompletedSubtasksAsync(Entry parent, IReadOnlyList<AgendaGroup> projects,
+        CancellationToken cancel)
+    {
+        var names = projects.ToDictionary(project => project.Id);
+        var completed = new Dictionary<string, Entry>();
+        var end = DateTimeOffset.UtcNow;
+        var earliest = parent.CreatedAt ?? end.AddDays(-80);
+        while (end > earliest)
+        {
+            var start = end.AddDays(-80);
+            if (start < earliest) start = earliest;
+            await ForEachAsync("tasks/completed/by_completion_date", item =>
+            {
+                if (item.Field("parent_id") == parent.Id && !item.Flag("is_deleted") && ReadTask(item, names) is { } task)
+                    completed[task.Id] = task with { Completed = true };
+            }, cancel, new()
+            {
+                ["parent_id"] = parent.Id,
+                ["since"] = start.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["until"] = end.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["limit"] = "200"
+            }, collection: "items");
+            end = start;
+        }
+        return completed.Values.ToList();
+    }
+
+    public async Task<List<Entry>> LoadOpenSubtasksAsync(Entry parent, IReadOnlyList<AgendaGroup> projects,
+        CancellationToken cancel)
+    {
+        var names = projects.ToDictionary(project => project.Id);
+        var children = new Dictionary<string, Entry>();
+        await ForEachAsync("tasks", item =>
+        {
+            if (item.Field("parent_id") == parent.Id && ReadTask(item, names) is { } task) children[task.Id] = task;
+        }, cancel, new() { ["parent_id"] = parent.Id });
+        return children.Values.ToList();
+    }
+
     private static Entry? ReadTask(JsonElement item, IReadOnlyDictionary<string, AgendaGroup> projects)
     {
         if (item.Field("id") is not { } id) return null;
@@ -201,7 +240,9 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             ParentId: item.Field("parent_id"), GroupId: groupId, RemoteId: id,
             Version: item.Field("updated_at"), Recurring: dueObject.Flag("is_recurring"),
             DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
-            SectionId: item.Field("section_id"), Labels: labels);
+            SectionId: item.Field("section_id"), Labels: labels,
+            CreatedAt: DateTimeOffset.TryParse(item.Field("added_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal,
+                out var created) ? created : null);
     }
 
     public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
