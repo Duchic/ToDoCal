@@ -10,6 +10,10 @@ namespace ToDoCal;
 internal enum ThemeAccent { Purple, Blue, Teal, Green, Orange, Rose }
 internal enum AppTheme { Light, Dark, Black }
 internal sealed record SavedView(Guid Id, string Name, bool Demo, Dictionary<string, bool> VisibleGroups, bool ShowCompletedTasks);
+internal sealed record MainWindowSize(double Width, double Height, bool Maximized = false)
+{
+    public bool IsValid() => double.IsFinite(Width) && double.IsFinite(Height) && Width > 0 && Height > 0;
+}
 
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
@@ -18,7 +22,8 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null,
     Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech,
     AppTheme? Theme = null, PlanningOrder TaskOrder = PlanningOrder.Date, bool GroupTasksByProject = false,
-    int TimelineFontPercent = UserSettings.DefaultFontPercent, int MonthFontPercent = UserSettings.DefaultFontPercent)
+    int TimelineFontPercent = UserSettings.DefaultFontPercent, int MonthFontPercent = UserSettings.DefaultFontPercent,
+    MainWindowSize? WindowSize = null)
 {
     [JsonIgnore]
     public AppTheme AppearanceMode => Theme ?? (DarkMode ? AppTheme.Dark : AppTheme.Light);

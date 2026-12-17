@@ -739,6 +739,9 @@ do</value>
   <data name="RequestFailed" xml:space="preserve">
     <value>Požadavek se nezdařil.</value>
   </data>
+  <data name="ServiceTemporarilyUnavailable" xml:space="preserve">
+    <value>Služba je dočasně nedostupná. Zkuste to za chvíli znovu.</value>
+  </data>
   <data name="RequestRateLimited" xml:space="preserve">
     <value>Služba omezila počet požadavků. Zkuste to později.</value>
   </data>

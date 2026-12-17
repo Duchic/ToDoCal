@@ -347,6 +347,13 @@ internal static class Ui
         _ => ("Priority4Text", "Priority4Fill", "#4A475C")
     };
 
+    public static string TaskFill(string projectColor, bool completed, bool dark = false)
+    {
+        var background = completed ? CompletedFill : dark ? DarkPanel : TaskList;
+        var tint = completed ? .08 : dark || themeMode != AppTheme.Light ? .30 : .19;
+        return Mix(Brush(background).Color, Brush(projectColor).Color, tint).ToString();
+    }
+
     public static string EventColor(Entry entry)
     {
         var color = entry.Color;

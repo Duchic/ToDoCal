@@ -84,6 +84,7 @@ internal sealed class App : Application
             if (++ticks % 5 == 0) await RefreshAsync();
         };
         timer.Start();
+        SessionEnding += (_, _) => main.SaveWindowSize();
         Exit += (_, _) =>
         {
             timer.Stop();
@@ -264,6 +265,15 @@ internal sealed class AppState
         updated.Save(settingsPath);
         Preferences = updated;
         Changed?.Invoke();
+    }
+
+    public void SaveWindowSize(MainWindowSize size)
+    {
+        if (!size.IsValid() || size == Preferences.WindowSize) return;
+        var updated = Preferences with { WindowSize = size };
+        try { updated.Save(settingsPath); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { return; }
+        Preferences = updated;
     }
 
     public void SetCompletedVisibility(bool visible)
@@ -614,6 +624,9 @@ internal sealed class AppState
         Changed?.Invoke();
         return null;
     }
+
+    public string TaskProjectColor(string? projectId) =>
+        Projects.FirstOrDefault(project => project.Id == projectId)?.Color ?? Todoist.DefaultProjectColor;
 
     public string ItemSource(Entry item)
     {

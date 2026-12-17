@@ -45,6 +45,7 @@ internal static class Api
             HttpStatusCode.Unauthorized => Translate("ReconnectAccount"),
             HttpStatusCode.Forbidden => Translate("CheckAccountPermissions"),
             HttpStatusCode.TooManyRequests => Translate("RequestRateLimited"),
+            HttpStatusCode.ServiceUnavailable => Translate("ServiceTemporarilyUnavailable"),
             _ => Translate("RequestFailed")
         };
         throw new HttpRequestException($"{provider} · {explanation} ({(int)response.StatusCode})",
@@ -95,7 +96,32 @@ internal static class Api
 internal sealed class Todoist(string token, HttpClient? http = null)
 {
     private const string BaseUrl = "https://api.todoist.com/api/v1/";
+    public const string DefaultProjectColor = "#808080";
     private readonly HttpClient client = http ?? Api.Http;
+
+    private static string ProjectColor(string? name) => name switch
+    {
+        "berry_red" => "#B8255F",
+        "red" => "#DC4C3E",
+        "orange" => "#C77100",
+        "yellow" => "#B29104",
+        "olive_green" => "#949C31",
+        "lime_green" => "#65A33A",
+        "green" => "#369307",
+        "mint_green" => "#42A393",
+        "teal" => "#148FAD",
+        "sky_blue" => "#319DC0",
+        "light_blue" => "#6988A4",
+        "blue" => "#4180FF",
+        "grape" => "#692EC2",
+        "violet" => "#CA3FEE",
+        "lavender" => "#A4698C",
+        "magenta" => "#E05095",
+        "salmon" => "#C9766F",
+        "grey" => "#999999",
+        "taupe" => "#8F7A69",
+        _ => DefaultProjectColor
+    };
 
     private async Task ForEachAsync(string resource, Action<JsonElement> consume, CancellationToken cancel,
         Dictionary<string, string>? filters = null, string collection = "results")
@@ -118,7 +144,8 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         await ForEachAsync("projects", item =>
         {
             if (item.Field("id") is { } id && item.Field("name") is { } name)
-                projects[id] = new(id, name, Writable: !item.Flag("is_archived"), Primary: item.Flag("inbox"));
+                projects[id] = new(id, name, Writable: !item.Flag("is_archived"),
+                    Color: ProjectColor(item.Field("color")), Primary: item.Flag("inbox"));
         }, cancel);
 
         Dictionary<string, Entry> tasks = [];
@@ -343,13 +370,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             ["type"] = type, ["uuid"] = commandId, ["args"] = args
         };
         if (temporaryId is not null) command["temp_id"] = temporaryId;
-        using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "sync");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = new FormUrlEncodedContent([new("commands", JsonSerializer.Serialize(new[] { command }))]);
-        using var response = await client.SendAsync(request, cancel);
-        Api.Check(response, "Todoist");
-        await using var stream = await response.Content.ReadAsStreamAsync(cancel);
-        var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancel);
+        var json = await SendSyncAsync(JsonSerializer.Serialize(new[] { command }), cancel);
         if (json.RootElement.TryGetProperty("sync_status", out var status) && status.Field(commandId) == "ok")
             return json;
         var premiumOnly = status.ValueKind == JsonValueKind.Object && status.TryGetProperty(commandId, out var error) &&
@@ -357,6 +378,35 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         json.Dispose();
         throw new InvalidOperationException(premiumOnly ? Translate("TodoistPlanRequired")
             : Translate("TodoistRejectedChange"));
+    }
+
+    private async Task<JsonDocument> SendSyncAsync(string commands, CancellationToken cancel)
+    {
+        // Resend the same command UUID and temporary ID so Todoist can deduplicate an already applied write.
+        for (var attempt = 0; ; attempt++)
+        {
+            TimeSpan delay;
+            using (var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "sync"))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = new FormUrlEncodedContent([new("commands", commands)]);
+                using var response = await client.SendAsync(request, cancel);
+                var retryAfter = response.Headers.RetryAfter;
+                var backoff = TimeSpan.FromSeconds(attempt + 1);
+                delay = retryAfter?.Delta ?? (retryAfter?.Date - DateTimeOffset.UtcNow) ?? backoff;
+                if (delay < backoff) delay = backoff;
+
+                if (attempt == 2 || delay > TimeSpan.FromSeconds(5) || response.StatusCode is not
+                    (HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or
+                     HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
+                {
+                    Api.Check(response, "Todoist");
+                    await using var stream = await response.Content.ReadAsStreamAsync(cancel);
+                    return await JsonDocument.ParseAsync(stream, cancellationToken: cancel);
+                }
+            }
+            await Task.Delay(delay, cancel);
+        }
     }
 
     public Task CompleteAsync(string id, CancellationToken cancel) => ChangeCompletionAsync(id, "close", cancel);

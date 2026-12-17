@@ -70,7 +70,7 @@ internal static class SubtaskPanel
                 check.Margin = new(0, 0, 5, 0);
                 Put(row, check, 0);
                 var button = Button(task.Title, () => Details(details, task, task.Start?.Date ?? DateTime.Today, state),
-                    task.Completed ? CompletedFill : TaskList, task.Completed ? Muted : Ink, hint: task.Title,
+                    TaskFill(state.TaskProjectColor(task.GroupId), task.Completed), task.Completed ? Muted : Ink, hint: task.Title,
                     height: 26, padding: new(5, 0, 5, 0), size: 12);
                 button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 Put(row, button, 1);

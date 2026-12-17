@@ -48,8 +48,10 @@ internal sealed class MainWindow : Window
     private double agendaOffset;
     private double monthOffset;
     private Border? clockLine;
+    private DateTime? nextEventEnd;
     private SettingsWindow? settings;
     private bool fullscreen;
+    private WindowState lastWindowedState = WindowState.Normal;
     private WindowState previousWindowState;
     private Rect previousBounds;
     private bool calendarsExpanded;
@@ -89,6 +91,18 @@ internal sealed class MainWindow : Window
         MinWidth = 850;
         MinHeight = 550;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (state.Preferences.WindowSize is { } size && size.IsValid())
+        {
+            var workArea = SystemParameters.WorkArea;
+            Width = Math.Clamp(size.Width, MinWidth, Math.Max(MinWidth, workArea.Width));
+            Height = Math.Clamp(size.Height, MinHeight, Math.Max(MinHeight, workArea.Height));
+            WindowState = lastWindowedState = size.Maximized ? WindowState.Maximized : WindowState.Normal;
+        }
+        StateChanged += (_, _) =>
+        {
+            if (!fullscreen && WindowState != WindowState.Minimized) lastWindowedState = WindowState;
+        };
+        Closing += (_, _) => SaveWindowSize();
         FontFamily = new FontFamily("Segoe UI");
         Background = Brush(Backdrop);
         StyleWindow(this);
@@ -179,7 +193,16 @@ internal sealed class MainWindow : Window
 
     public void UpdateClock()
     {
-        if (clockLine is not null) System.Windows.Controls.Canvas.SetTop(clockLine, DateTime.Now.TimeOfDay.TotalHours * HourHeight);
+        var now = DateTime.Now;
+        if (clockLine is not null) System.Windows.Controls.Canvas.SetTop(clockLine, now.TimeOfDay.TotalHours * HourHeight);
+        if (IsVisible && !entryActions.IsMenuOpen && nextEventEnd <= now) Render();
+    }
+
+    public void SaveWindowSize()
+    {
+        var bounds = fullscreen ? previousBounds : RestoreBounds;
+        if (bounds.IsEmpty) return;
+        state.SaveWindowSize(new(bounds.Width, bounds.Height, lastWindowedState == WindowState.Maximized));
     }
 
     public void OpenSettings(SettingsPage page)
@@ -287,6 +310,8 @@ internal sealed class MainWindow : Window
         var openItems = state.GetEntries(range, feed.Events).ToArray();
         var completed = state.CompletedTasks(range).ToArray();
         var items = DisplayItems(range, completed);
+        var now = DateTime.Now;
+        nextEventEnd = items.Select(item => item.CalendarEventEnd).Where(end => end > now).Min();
         var deadlines = DeadlinesIn(range, completed);
         var planning = PlanningTasks(openItems);
         var shell = Columns(new GridLength(204), Fill);
@@ -1380,7 +1405,8 @@ internal sealed class MainWindow : Window
             check.Margin = new(0, 0, 4, 0);
             Put(grid, check, 0);
         }
-        var color = item.Completed ? Muted : item.IsTask ? Priority(item.Priority).Text : CalendarText;
+        var dimmed = item.Completed || item.IsPastEvent(DateTime.Now);
+        var color = dimmed ? Muted : item.IsTask ? Ink : CalendarText;
         var title = item.Completed && bodyHeight < 16 ? "✓ " + item.Title : item.Title;
         var source = state.ItemSource(item);
         var time = Agenda.Time(item, day);
@@ -1400,10 +1426,9 @@ internal sealed class MainWindow : Window
         }
         Put(grid, detail, 1);
         var content = new DockPanel();
-        var fill = item.Completed ? CompletedFill : item.IsTask ? Priority(item.Priority).Fill : CalendarCard;
-        var border = item.Completed ? Line : item.IsTask ? Priority(item.Priority).Text : EventColor(item);
-        var card = Box(content, fill, 4, new(4, 0, 4, 0), border);
-        card.BorderThickness = new(3, 0, 0, 0);
+        var fill = item.IsTask ? TaskFill(state.TaskProjectColor(item.GroupId), item.Completed) : dimmed ? CompletedFill : CalendarCard;
+        var card = Box(content, fill, 4, new(4, 0, 4, 0), item.IsTask ? null : EventColor(item));
+        if (!item.IsTask) card.BorderThickness = new(3, 0, 0, 0);
         card.Height = height;
         card.ClipToBounds = true;
         if (canResize)
@@ -1525,8 +1550,10 @@ internal sealed class MainWindow : Window
     private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, bool showSchedule = false,
         CheckBox? selection = null, Window? owner = null, double fontScale = 1)
     {
-        var bg = item.Completed ? CompletedFill : item.IsTask ? TaskList : CalendarList;
-        var foreground = item.Completed ? Muted : Ink;
+        var dimmed = item.Completed || item.IsPastEvent(DateTime.Now);
+        var projectColor = item.IsTask ? state.TaskProjectColor(item.GroupId) : null;
+        var bg = projectColor is not null ? TaskFill(projectColor, item.Completed) : dimmed ? CompletedFill : CalendarList;
+        var foreground = dimmed ? Muted : Ink;
         var row = Columns(GridLength.Auto, Fill);
         if (selection is not null) Put(row, selection, 0);
         else if (item.IsTask)

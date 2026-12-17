@@ -48,6 +48,10 @@ internal sealed record Entry(
     Guid? BlockId = null, DateTimeOffset? CreatedAt = null)
 {
     public bool IsTask => Priority > 0;
+    public DateTime? CalendarEventEnd => !IsTask && Start is { } start
+        ? End ?? (AllDay ? start.Date.AddDays(1) : Agenda.TimelineEnd(this))
+        : null;
+    public bool IsPastEvent(DateTime now) => CalendarEventEnd <= now;
     public bool IsOn(DateTime day) => Start is { } start &&
         (start.Date == day || (start < day.AddDays(1) && End is { } end && end > day));
 }
@@ -74,8 +78,10 @@ internal static class Agenda
         [new(CzechText("DemoWork"), Translate("DemoWork"), Color: "#6554D9", Primary: true),
          new(CzechText("DemoPersonal"), Translate("DemoPersonal"), Color: "#168776")];
     public static IReadOnlyList<AgendaGroup> DemoProjects =>
-        [new(CzechText("DemoWork"), Translate("DemoWork")), new(CzechText("DemoPersonal"), Translate("DemoPersonal")),
-         new(CzechText("DemoAtlasProject"), Translate("DemoAtlasProject")), new(CzechText("DemoHome"), Translate("DemoHome"))];
+        [new(CzechText("DemoWork"), Translate("DemoWork"), Color: "#4180FF"),
+         new(CzechText("DemoPersonal"), Translate("DemoPersonal"), Color: "#42A393"),
+         new(CzechText("DemoAtlasProject"), Translate("DemoAtlasProject"), Color: "#692EC2"),
+         new(CzechText("DemoHome"), Translate("DemoHome"), Color: "#C77100")];
     public static IReadOnlyList<TodoistSection> DemoSections =>
         [new("atlas-plan", CzechText("DemoAtlasProject"), Translate("DemoPlanningSection")),
          new("atlas-realizace", CzechText("DemoAtlasProject"), Translate("DemoImplementationSection"))];

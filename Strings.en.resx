@@ -739,6 +739,9 @@ by</value>
   <data name="RequestFailed" xml:space="preserve">
     <value>The request failed.</value>
   </data>
+  <data name="ServiceTemporarilyUnavailable" xml:space="preserve">
+    <value>The service is temporarily unavailable. Try again in a moment.</value>
+  </data>
   <data name="RequestRateLimited" xml:space="preserve">
     <value>The service rate limit was reached. Try again later.</value>
   </data>

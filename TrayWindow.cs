@@ -265,7 +265,7 @@ internal sealed class TrayWindow : Window
                 body.Children.Add(NowLine(now));
                 nowDisplayed = true;
             }
-            body.Children.Add(EventRow(item, day));
+            body.Children.Add(EventRow(item, day, now));
         }
         if (today && events.Length > 0 && !nowDisplayed) body.Children.Add(NowLine(now));
 
@@ -475,8 +475,10 @@ internal sealed class TrayWindow : Window
         return grid;
     }
 
-    private FrameworkElement EventRow(Entry item, DateTime day)
+    private FrameworkElement EventRow(Entry item, DateTime day, DateTime now)
     {
+        var past = item.IsPastEvent(now);
+        var foreground = past ? LightSecondary : LightText;
         var row = Columns(new GridLength(65), GridLength.Auto, Fill);
         row.Margin = new(0, 2, 0, 0);
         var time = item.AllDay ? Translate("AllDay") : Agenda.Time(item, day).Split('–')[0];
@@ -485,14 +487,14 @@ internal sealed class TrayWindow : Window
         mark.Width = 4;
         mark.Margin = new(0, 4, 7, 4);
         Put(row, mark, 1);
-        var title = Text(item.Title, 13, LightText, true);
+        var title = Text(item.Title, 13, foreground, true);
         var subtitle = Text(item.AllDay ? item.Source : $"{Agenda.Time(item, day)} · {item.Source}", 10, LightSecondary);
         var info = Stack(title, subtitle);
         info.Margin = new(0, 2, 0, 3);
         info.ToolTip = ItemDetails(item, day);
         if (item.Url is { Length: > 0 } url)
         {
-            var link = Button(item.Title, () => OpenLink(this, url), Dark, LightText, ItemDetails(item, day), 36, new(0));
+            var link = Button(item.Title, () => OpenLink(this, url), Dark, foreground, ItemDetails(item, day), 36, new(0));
             link.Content = info;
             link.HorizontalContentAlignment = HorizontalAlignment.Left;
             Put(row, link, 2);
@@ -519,7 +521,8 @@ internal sealed class TrayWindow : Window
             Put(row, Text(Translate("OverdueSince", Agenda.Date(start, Translate("ShortDateFormat"))), 10, "#FFADBC", true), 2);
         else if (!item.AllDay)
             Put(row, Text(Agenda.Time(item, day), 11, LightSecondary), 2);
-        var card = Box(row, DarkPanel, 7, new(7, 4, 7, 4));
+        var projectColor = state.TaskProjectColor(item.GroupId);
+        var card = Box(row, TaskFill(projectColor, item.Completed, dark: true), 7, new(7, 4, 7, 4));
         card.Margin = new(0, 1, 0, 3);
         entryActions.Attach(card, item);
         return card;
