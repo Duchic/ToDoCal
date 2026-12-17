@@ -20,6 +20,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 - **Ctrl+K** nebo **Hledat** otevře vyhledávání podle názvu v zobrazených kalendářích a projektech. Todoist zahrnuje i otevřené úkoly bez termínu. Pro události Google se prohledává dvanáct měsíců kolem vybraného dne a šipky přepínají období. Klávesou **Enter** otevřete detail, tlačítkem **Přejít na den** otevřete časovou osu položky s termínem.
 - Ozubené kolečko vedle názvu otevře **Nastavení**. V části **Vzhled** lze přepnout mezi režimy **Světlý**, **Tmavý** a **Černý** a samostatně vybrat **Barvu rozhraní**. Černý režim používá neutrální pozadí. Obě volby platí ihned a uloží se pro příští spuštění.
 - V **Nastavení → Vzhled → Jazyk** přepnete mezi **Češtinou** a **English**. Jazyk se změní ihned a uloží se pro příští spuštění.
+- V **Nastavení → Vzhled → Velikost textu v kalendáři** nastavíte jednu velikost pro pohledy **Den**, **3 dny** a **Týden** a druhou pro **Měsíc**. Změny se projeví ihned a uloží se.
 - V části **Pracovní hodiny** nastavíte, u kterého času se má časová osa otevírat a od kdy se mají odlišit hodiny po práci. Volitelně skryjete sobotu a neděli v týdenním přehledu.
 - V části **Plánování** nastavíte výchozí délku pro úkoly, kterým přetažením přidáváte čas na časové ose. Výchozí hodnota je 30 minut. Úkol s vlastní délkou si ji při přesunu ponechá.
 - V hlavním okně použijte **+ Událost** nebo **+ Úkol**. Pro úpravu otevřete detail existující položky a zvolte **Upravit**. U nové položky vybíráte kalendář nebo projekt.

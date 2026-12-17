@@ -29,6 +29,7 @@ internal sealed class MainWindow : Window
     private DayRange renderedRange;
     private ScrollViewer? timeScroll;
     private ScrollViewer? agendaScroll;
+    private ScrollViewer? monthScroll;
     private ScrollViewer? sourcesScroll;
     private ScrollViewer? planningScroll;
     private Border? planningHost;
@@ -45,6 +46,7 @@ internal sealed class MainWindow : Window
     private bool renderAfterDrag;
     private double desiredOffset;
     private double agendaOffset;
+    private double monthOffset;
     private Border? clockLine;
     private SettingsWindow? settings;
     private bool fullscreen;
@@ -70,6 +72,9 @@ internal sealed class MainWindow : Window
     private DayRange CurrentRange => Agenda.Range(focusDate, view, state.Preferences.HideWeekends);
     private double HourHeight => BaseHourHeight * state.Preferences.TimelineZoom / 100;
     private double WorkStartOffset => state.Preferences.WorkStartMinutes * HourHeight / 60;
+    private double TimelineFontScale => state.Preferences.TimelineFontPercent / 100.0;
+    private double MonthFontScale => state.Preferences.MonthFontPercent / 100.0;
+    private double TimelineFont(double size) => size * TimelineFontScale;
     private bool IsTimeline => view is not (AgendaView.Month or AgendaView.List);
 
     public MainWindow(AppState state)
@@ -208,7 +213,7 @@ internal sealed class MainWindow : Window
     private void Navigate(DateTime date, AgendaView? mode = null, TimeSpan? at = null)
     {
         monthDayNavigation.Stop();
-        if (date.Date != focusDate || mode is { } next && next != view) agendaOffset = 0;
+        if (date.Date != focusDate || mode is { } next && next != view) agendaOffset = monthOffset = 0;
         focusDate = date.Date;
         view = mode ?? view;
         desiredOffset = at is { } time ? Math.Max(0, time.TotalHours - 0.5) * HourHeight : WorkStartOffset;
@@ -296,6 +301,7 @@ internal sealed class MainWindow : Window
         workspace.Children.Add(footer);
         timeScroll = null;
         agendaScroll = null;
+        monthScroll = null;
         var content = view switch
         {
             AgendaView.Month => Month(range, items, deadlines),
@@ -991,27 +997,28 @@ internal sealed class MainWindow : Window
         viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
     }
 
-    private static Grid DaysGrid(int count, bool gutter = false)
+    private static Grid DaysGrid(int count, double gutterWidth = 0)
     {
         var sizes = Enumerable.Repeat(Fill, count);
-        return Columns((gutter ? sizes.Prepend(new GridLength(53)) : sizes).ToArray());
+        return Columns((gutterWidth > 0 ? sizes.Prepend(new GridLength(gutterWidth)) : sizes).ToArray());
     }
 
     private FrameworkElement Timeline(DayRange range, Entry[] items, ILookup<DateTime, Entry> deadlines, double offset)
     {
         var dock = new DockPanel();
-        var header = DaysGrid(range.Length, true);
+        var gutter = 53 * TimelineFontScale;
+        var header = DaysGrid(range.Length, gutter);
         var top = Stack(header, Rule());
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.Add(top);
-        var all = DaysGrid(range.Length, true);
+        var all = DaysGrid(range.Length, gutter);
         var weekday = range.Days.ToArray();
         var daily = weekday.Select(day => Agenda.ForDay(items, day).ToArray()).ToArray();
         var hasAllDay = daily.Any(day => day.Any(x => x.AllDay));
-        var zone = Text(Agenda.Date(DateTimeOffset.Now.LocalDateTime, "zzz"), 10, Muted, true);
+        var zone = Text(Agenda.Date(DateTimeOffset.Now.LocalDateTime, "zzz"), TimelineFont(10), Muted, true);
         zone.HorizontalAlignment = HorizontalAlignment.Center;
         Put(header, zone, 0);
-        if (hasAllDay) Put(all, Box(Wrap(Translate("AllDay"), 10, Muted), padding: new(7)), 0);
+        if (hasAllDay) Put(all, Box(Wrap(Translate("AllDay"), TimelineFont(10), Muted), padding: new(7)), 0);
         for (var index = 0; index < weekday.Length; index++)
         {
             var day = weekday[index];
@@ -1021,10 +1028,10 @@ internal sealed class MainWindow : Window
             if (!hasAllDay) continue;
             var strip = Stack();
             var untimed = daily[index].Where(x => x.AllDay).ToArray();
-            foreach (var item in untimed) strip.Children.Add(ItemRow(item, day, true));
+            foreach (var item in untimed) strip.Children.Add(ItemRow(item, day, true, fontScale: TimelineFontScale));
             var list = Scroll(strip);
             list.MaxHeight = 125;
-            list.MinHeight = 32;
+            list.MinHeight = ItemRowHeight(compact: true, TimelineFontScale) + 3;
             var lane = ColumnBorder(list, background);
             EnableDayDrop(lane, day);
             Put(all, lane, index + 1);
@@ -1032,13 +1039,13 @@ internal sealed class MainWindow : Window
         if (hasAllDay) { top.Children.Add(all); top.Children.Add(Rule()); }
         if (deadlines.Count > 0) { top.Children.Add(DeadlineStrip(weekday, deadlines)); top.Children.Add(Rule()); }
 
-        var body = DaysGrid(range.Length, true);
+        var body = DaysGrid(range.Length, gutter);
         var hours = new System.Windows.Controls.Canvas { Height = 24 * HourHeight, ClipToBounds = true };
         for (var hour = 0; hour < 24; hour++)
         {
-            var time = Text($"{hour:00}:00", 10, Muted);
+            var time = Text($"{hour:00}:00", TimelineFont(10), Muted);
             System.Windows.Controls.Canvas.SetTop(time, hour * HourHeight + 4);
-            System.Windows.Controls.Canvas.SetLeft(time, 13);
+            System.Windows.Controls.Canvas.SetLeft(time, 13 * TimelineFontScale);
             hours.Children.Add(time);
         }
         Put(body, hours, 0);
@@ -1072,10 +1079,10 @@ internal sealed class MainWindow : Window
         var hours = $"{Clock(busy)} / {Clock(available)}";
         var hint = Translate("WorkloadTooltip", Agenda.Date(day, Translate("WeekdayDateFormat")), hours, Clock(from), Clock(to));
         var heading = Button(caption, () => Navigate(day, AgendaView.Day), background,
-            day == DateTime.Today ? Accent : Ink, hint, 54, new(3, 0, 3, 0));
-        var title = Text(caption, 12, day == DateTime.Today ? Accent : Ink, true);
+            day == DateTime.Today ? Accent : Ink, hint, 22 + TimelineFont(32), new(3, 0, 3, 0));
+        var title = Text(caption, TimelineFont(12), day == DateTime.Today ? Accent : Ink, true);
         title.TextAlignment = TextAlignment.Center;
-        var amount = Text(hours, 10, Muted);
+        var amount = Text(hours, TimelineFont(10), Muted);
         amount.TextAlignment = TextAlignment.Center;
         var fraction = busy / available;
         var meter = Columns(new GridLength(fraction, GridUnitType.Star), new GridLength(1 - fraction, GridUnitType.Star));
@@ -1095,35 +1102,37 @@ internal sealed class MainWindow : Window
 
     private FrameworkElement DeadlineStrip(DateTime[] days, ILookup<DateTime, Entry> deadlines)
     {
-        var row = DaysGrid(days.Length, true);
-        var title = Text(Translate("DeadlineRowLabel"), 10, Danger, true);
+        var row = DaysGrid(days.Length, 53 * TimelineFontScale);
+        var title = Text(Translate("DeadlineRowLabel"), TimelineFont(10), Danger, true);
         title.TextAlignment = TextAlignment.Center;
         Put(row, Box(title, padding: new(3, 5, 3, 5)), 0);
         for (var index = 0; index < days.Length; index++)
         {
             var day = days[index];
             var entries = Stack();
-            foreach (var task in deadlines[day]) entries.Children.Add(DeadlineRow(task, day));
+            foreach (var task in deadlines[day]) entries.Children.Add(DeadlineRow(task, day, fontScale: TimelineFontScale));
             var list = Scroll(entries);
             list.MaxHeight = 85;
-            list.MinHeight = 29;
+            list.MinHeight = Math.Max(29, DeadlineRowHeight(TimelineFontScale) + 3);
             Put(row, ColumnBorder(list, day == DateTime.Today ? TodayFill : Surface), index + 1);
         }
         return row;
     }
 
-    private FrameworkElement DeadlineRow(Entry item, DateTime day, Window? owner = null)
+    private static double DeadlineRowHeight(double scale) => Math.Max(22, Math.Ceiling(23 * scale));
+
+    private FrameworkElement DeadlineRow(Entry item, DateTime day, Window? owner = null, double fontScale = 1)
     {
         var description = Translate("DeadlineTooltip", Agenda.Date(day, Translate("NumericDateFormat")), item.Title, item.Source);
         var foreground = item.Completed ? Muted : Danger;
         var mark = Button(item.Title, () => OpenItem(item, item.Start?.Date ?? day, owner ?? this),
-            item.Completed ? CompletedFill : DeadlineFill, foreground, description, 23, new(5, 0, 5, 0), 11);
+            item.Completed ? CompletedFill : DeadlineFill, foreground, description, DeadlineRowHeight(fontScale), new(5, 0, 5, 0), 11 * fontScale);
         var label = Columns(GridLength.Auto, Fill);
-        var flag = Text(item.Completed ? "\uE73E" : "\uE7C1", 11, foreground);
+        var flag = Text(item.Completed ? "\uE73E" : "\uE7C1", 11 * fontScale, foreground);
         flag.FontFamily = new FontFamily("Segoe MDL2 Assets");
         flag.Margin = new(0, 0, 4, 0);
         Put(label, flag, 0);
-        Put(label, Text(item.Title, 11, foreground, true), 1);
+        Put(label, Text(item.Title, 11 * fontScale, foreground, true), 1);
         mark.Content = label;
         mark.Margin = new(3, 2, 3, 1);
         mark.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -1300,8 +1309,8 @@ internal sealed class MainWindow : Window
 
     private (DrawTimelinePreview Draw, Action Hide) AddTimelineDropPreview(Canvas field, DateTime day)
     {
-        var caption = Text("", 11, OnAccent, true);
-        var title = Text("", 12, Accent, true);
+        var caption = Text("", TimelineFont(11), OnAccent, true);
+        var title = Text("", TimelineFont(12), Accent, true);
         title.VerticalAlignment = VerticalAlignment.Top;
         var card = Box(title, Soft, 6, new Thickness(7, 4, 7, 3), Accent);
         card.Opacity = 0.84;
@@ -1329,7 +1338,8 @@ internal sealed class MainWindow : Window
             Canvas.SetLeft(marker, left);
             Canvas.SetLeft(tag, left + 5);
             Canvas.SetTop(marker, snappedY);
-            Canvas.SetTop(tag, snappedY - 21 >= offset ? snappedY - 21 : snappedY + 2);
+            var tagHeight = TimelineFont(21);
+            Canvas.SetTop(tag, snappedY - tagHeight >= offset ? snappedY - tagHeight : snappedY + 2);
             marker.Width = width;
             tag.MaxWidth = Math.Max(0, field.ActualWidth - left - 11);
             marker.Visibility = tag.Visibility = Visibility.Visible;
@@ -1341,7 +1351,7 @@ internal sealed class MainWindow : Window
             card.Height = CardHeight(start, end);
             Canvas.SetTop(card, start + 1);
             title.Text = draft.Title;
-            title.Visibility = card.Height >= 23 ? Visibility.Visible : Visibility.Collapsed;
+            title.Visibility = card.Height >= TimelineFont(23) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void Hide() => card.Visibility = marker.Visibility = tag.Visibility = Visibility.Collapsed;
@@ -1366,14 +1376,17 @@ internal sealed class MainWindow : Window
         var source = state.ItemSource(item);
         var time = Agenda.Time(item, day);
         var meta = item.IsTask ? $"{source} · {time}" : $"{time} · {source}";
+        var titleSize = TimelineFont(bodyHeight < 16 ? 10 : 12);
+        var availableTextHeight = Math.Max(1, bodyHeight - 2);
+        if (TimelineFontScale > 1) titleSize = Math.Min(titleSize, availableTextHeight / FontFamily.LineSpacing);
         var detail = Button(title, () => OpenItem(item, day, this), "#00FFFFFF", color,
-            ItemDetails(item, day, source), bodyHeight, new Thickness(0), bodyHeight < 16 ? 10 : 12);
+            ItemDetails(item, day, source), bodyHeight, new Thickness(0), titleSize);
         detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        if (bodyHeight >= 29)
+        if (bodyHeight >= TimelineFont(29))
         {
-            var information = Stack(Text(item.Title, 12, color, true), Text(meta, 10, Muted));
-            if (item.Labels is { Count: > 0 } labels && bodyHeight >= 44)
-                information.Children.Add(TimelineLabels(labels, bodyHeight));
+            var information = Stack(Text(item.Title, TimelineFont(12), color, true), Text(meta, TimelineFont(10), Muted));
+            if (item.Labels is { Count: > 0 } labels && bodyHeight >= TimelineFont(44))
+                information.Children.Add(TimelineLabels(labels, bodyHeight, TimelineFontScale));
             detail.Content = information;
         }
         Put(grid, detail, 1);
@@ -1397,10 +1410,10 @@ internal sealed class MainWindow : Window
         return card;
     }
 
-    private static FrameworkElement TimelineLabels(IReadOnlyList<string> labels, double bodyHeight)
+    private static FrameworkElement TimelineLabels(IReadOnlyList<string> labels, double bodyHeight, double scale)
     {
-        const double titleAndMetaHeight = 28;
-        const double labelRowHeight = 16;
+        var titleAndMetaHeight = 28 * scale;
+        var labelRowHeight = 16 * scale;
         var row = new WrapPanel
         {
             MaxHeight = Math.Floor((bodyHeight - titleAndMetaHeight) / labelRowHeight) * labelRowHeight,
@@ -1408,7 +1421,7 @@ internal sealed class MainWindow : Window
         };
         foreach (var label in labels)
         {
-            var chip = Box(Text(label, 10, Ink), Surface, 4, new(5, 0, 5, 0));
+            var chip = Box(Text(label, 10 * scale, Ink), Surface, 4, new(5, 0, 5, 0));
             chip.Height = labelRowHeight - 2;
             chip.Margin = new(0, 1, 4, 1);
             row.Children.Add(chip);
@@ -1497,8 +1510,11 @@ internal sealed class MainWindow : Window
         }
     }
 
+    private static double ItemRowHeight(bool compact, double scale) => Math.Max(compact ? 27 : 23,
+        Math.Ceiling((compact ? 31 : 26) * scale));
+
     private FrameworkElement ItemRow(Entry item, DateTime day, bool compact, bool showSchedule = false,
-        CheckBox? selection = null, Window? owner = null)
+        CheckBox? selection = null, Window? owner = null, double fontScale = 1)
     {
         var bg = item.Completed ? CompletedFill : item.IsTask ? TaskList : CalendarList;
         var foreground = item.Completed ? Muted : Ink;
@@ -1531,10 +1547,10 @@ internal sealed class MainWindow : Window
             if (selection is null) OpenItem(item, day, owner ?? this);
             else selection.IsChecked = selection.IsChecked != true;
         }, bg, foreground,
-            hint, compact ? 31 : 26, new(2, 0, 2, 0), 11);
+            hint, ItemRowHeight(compact, fontScale), new(2, 0, 2, 0), 11 * fontScale);
         if (compact)
-            open.Content = Stack(Text(time + item.Title, 11, foreground, true),
-                Text(schedule is null ? item.Source : $"{schedule} · {item.Source}", 10, Muted));
+            open.Content = Stack(Text(time + item.Title, 11 * fontScale, foreground, true),
+                Text(schedule is null ? item.Source : $"{schedule} · {item.Source}", 10 * fontScale, Muted));
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
         Put(row, open, 1);
         var box = Box(row, bg, 5);
@@ -1573,11 +1589,12 @@ internal sealed class MainWindow : Window
         return scroll;
     }
 
-    private StackPanel DayRows(DateTime day, IEnumerable<Entry> items, IEnumerable<Entry> deadlines, Window? owner = null)
+    private StackPanel DayRows(DateTime day, IEnumerable<Entry> items, IEnumerable<Entry> deadlines, Window? owner = null,
+        double fontScale = 1)
     {
         var rows = Stack();
-        foreach (var item in deadlines) rows.Children.Add(DeadlineRow(item, day, owner));
-        foreach (var item in Agenda.ForDay(items, day)) rows.Children.Add(ItemRow(item, day, compact: true, owner: owner));
+        foreach (var item in deadlines) rows.Children.Add(DeadlineRow(item, day, owner, fontScale));
+        foreach (var item in Agenda.ForDay(items, day)) rows.Children.Add(ItemRow(item, day, compact: true, owner: owner, fontScale: fontScale));
         if (rows.Children.Count == 0)
         {
             var empty = Text(Translate("EmptyAgendaDay"), 12, Muted);
@@ -1624,25 +1641,30 @@ internal sealed class MainWindow : Window
         {
             var range = new DayRange(day, 1);
             var completed = state.CompletedTasks(range).ToArray();
-            list.Content = DayRows(day, DisplayItems(range, completed), DeadlinesIn(range, completed)[day], dialog);
+            list.Content = DayRows(day, DisplayItems(range, completed), DeadlinesIn(range, completed)[day], dialog, MonthFontScale);
         }
     }
 
     private FrameworkElement Month(DayRange range, Entry[] items, ILookup<DateTime, Entry> deadlines)
     {
+        var scale = MonthFontScale;
+        var headerHeight = Math.Max(20, Math.Ceiling(23 * scale));
+        var footerHeight = headerHeight;
+        var minimumRowHeight = Math.Max(54, 2 * headerHeight + 3);
+        var weeks = range.Length / 7;
         var dock = new DockPanel();
         var labels = DaysGrid(7);
         foreach (var (day, index) in range.Days.Take(7).Select((day, index) => (day, index)))
         {
-            var label = Text(Agenda.Capital(Agenda.Date(day, "dddd")), 11, Muted, true);
+            var label = Text(Agenda.Capital(Agenda.Date(day, "dddd")), 11 * scale, Muted, true);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             Put(labels, Box(label, Backdrop, padding: new(3, 9, 3, 9)), index);
         }
         DockPanel.SetDock(labels, Dock.Top);
         dock.Children.Add(labels);
         var month = DaysGrid(7);
-        for (var row = 0; row < range.Length / 7; row++)
-            month.RowDefinitions.Add(new RowDefinition { Height = Fill, MinHeight = 54 });
+        for (var row = 0; row < weeks; row++)
+            month.RowDefinitions.Add(new RowDefinition { Height = Fill, MinHeight = minimumRowHeight });
         foreach (var (day, index) in range.Days.Select((day, index) => (day, index)))
         {
             var selected = day == DateTime.Today;
@@ -1651,7 +1673,7 @@ internal sealed class MainWindow : Window
             var cell = new DockPanel();
             var header = Button(day.Day.ToString(), () => Navigate(day, AgendaView.Day),
                 selected ? AccentFill : bg, selected ? OnAccent : inMonth ? Ink : Muted,
-                Agenda.Date(day, Translate("FullWeekdayDateFormat")), 23, new(7, 0, 7, 0), 11);
+                Agenda.Date(day, Translate("FullWeekdayDateFormat")), headerHeight, new(7, 0, 7, 0), 11 * scale);
             var createHint = Translate("MonthDayCreateHint");
             header.ToolTip = $"{header.ToolTip}\n{createHint}";
             AutomationProperties.SetHelpText(header, createHint);
@@ -1667,22 +1689,21 @@ internal sealed class MainWindow : Window
             var visible = -1;
             agenda.SizeChanged += (_, _) =>
             {
-                const double moreHeight = 23;
-                double RowHeight(bool deadline) => deadline ? 26 : 29;
+                double RowHeight(bool deadline) => 3 + (deadline ? DeadlineRowHeight(scale) : ItemRowHeight(false, scale));
                 var room = agenda.ActualHeight;
-                if (entries.Sum(entry => RowHeight(entry.Deadline)) > room) room -= moreHeight;
+                if (entries.Sum(entry => RowHeight(entry.Deadline)) > room) room -= footerHeight;
                 var fit = 0;
                 while (fit < entries.Length && (room -= RowHeight(entries[fit].Deadline)) >= 0) fit++;
                 if (fit == visible) return;
                 visible = fit;
                 rows.Children.Clear();
                 foreach (var (item, deadline) in entries.Take(fit))
-                    rows.Children.Add(deadline ? DeadlineRow(item, day) : ItemRow(item, day, false));
+                    rows.Children.Add(deadline ? DeadlineRow(item, day, fontScale: scale) : ItemRow(item, day, false, fontScale: scale));
                 if (fit == entries.Length) return;
                 var hidden = entries.Length - fit;
                 var more = Button(Translate("MoreDayItems", hidden), () => OpenMonthDay(day), bg, Accent,
                     Translate("OpenFullDayList", hidden, Agenda.Date(day, Translate("NumericDateFormat"))),
-                    height: moreHeight, padding: new(5, 0, 5, 0), size: 11);
+                    height: footerHeight, padding: new(5, 0, 5, 0), size: 11 * scale);
                 more.HorizontalContentAlignment = HorizontalAlignment.Left;
                 more.HorizontalAlignment = HorizontalAlignment.Stretch;
                 rows.Children.Add(more);
@@ -1695,7 +1716,24 @@ internal sealed class MainWindow : Window
             Put(month, border, index % 7, index / 7);
         }
         dock.Children.Add(month);
-        return dock;
+        var viewer = Scroll(dock);
+        viewer.Resources.MergedDictionaries.Add(FluentTheme(state.Preferences.UsesDarkControls));
+        monthScroll = viewer;
+        viewer.Loaded += (_, _) =>
+        {
+            SizeMonth();
+            viewer.ScrollToVerticalOffset(monthOffset);
+        };
+        viewer.SizeChanged += (_, _) => SizeMonth();
+        labels.SizeChanged += (_, _) => SizeMonth();
+        viewer.ScrollChanged += (_, e) =>
+        {
+            if (monthScroll == viewer && e.VerticalChange != 0) monthOffset = e.VerticalOffset;
+        };
+        SizeMonth();
+        return viewer;
+
+        void SizeMonth() => month.Height = Math.Max(weeks * minimumRowHeight, viewer.ActualHeight - labels.ActualHeight);
     }
 
     private void EnableMonthDayClick(Border cell, Button date, DateTime day)

@@ -253,6 +253,17 @@ internal sealed class AppState
         return null;
     }
 
+    public void SetCalendarFontSizes(int timeline, int month)
+    {
+        if (!UserSettings.CalendarFontLevels.Contains(timeline)) throw new ArgumentOutOfRangeException(nameof(timeline));
+        if (!UserSettings.CalendarFontLevels.Contains(month)) throw new ArgumentOutOfRangeException(nameof(month));
+        var updated = Preferences with { TimelineFontPercent = timeline, MonthFontPercent = month };
+        if (updated == Preferences) return;
+        updated.Save(settingsPath);
+        Preferences = updated;
+        Changed?.Invoke();
+    }
+
     public void SetCompletedVisibility(bool visible)
     {
         if (visible == Preferences.ShowCompletedTasks) return;

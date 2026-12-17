@@ -1138,4 +1138,16 @@ Drag to schedule this task</value>
   <data name="MonthDayCreateHint" xml:space="preserve">
     <value>Double-click to add an event or task.</value>
   </data>
+  <data name="CalendarFontSize" xml:space="preserve">
+    <value>Calendar text size</value>
+  </data>
+  <data name="TimelineFontSize" xml:space="preserve">
+    <value>Timeline (Day, 3 days, Week)</value>
+  </data>
+  <data name="MonthFontSize" xml:space="preserve">
+    <value>Month view</value>
+  </data>
+  <data name="SaveCalendarFontSizesFailed" xml:space="preserve">
+    <value>Could not save the text size.</value>
+  </data>
 </root>

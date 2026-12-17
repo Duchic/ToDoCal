@@ -36,6 +36,7 @@ internal sealed class SettingsWindow : Window
         this.page = page;
         Title = Translate("SettingsTitle");
         Width = 565;
+        MaxHeight = SystemParameters.WorkArea.Height - 28;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -44,7 +45,7 @@ internal sealed class SettingsWindow : Window
         Background = Brush(Backdrop);
         StyleWindow(this);
         root.Margin = new(20);
-        Content = root;
+        Content = Scroll(root);
         Closed += (_, _) => lifetime.Cancel();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
         Render();
@@ -105,6 +106,7 @@ internal sealed class SettingsWindow : Window
     private void AddAppearance()
     {
         AddLanguage();
+        AddCalendarFontSizes();
         var warning = Wrap("", 13, Danger);
         warning.Visibility = Visibility.Collapsed;
         var modes = new[]
@@ -192,6 +194,65 @@ internal sealed class SettingsWindow : Window
             };
             AutomationProperties.SetName(button, label);
             return button;
+        }
+    }
+
+    private void AddCalendarFontSizes()
+    {
+        var timelineLabel = Translate("TimelineFontSize");
+        var monthLabel = Translate("MonthFontSize");
+        var timeline = FontChoice(timelineLabel, state.Preferences.TimelineFontPercent);
+        var month = FontChoice(monthLabel, state.Preferences.MonthFontPercent);
+        var options = Columns(Fill, new GridLength(12), Fill);
+        options.Margin = new(0, 7, 0, 0);
+        Put(options, Stack(Text(timelineLabel, 12, Muted), timeline), 0);
+        Put(options, Stack(Text(monthLabel, 12, Muted), month), 2);
+        var error = Wrap(Translate("SaveCalendarFontSizesFailed"), 13, Danger);
+        error.Margin = new(0, 6, 0, 0);
+        error.Visibility = Visibility.Collapsed;
+        AddCard(Stack(Text(Translate("CalendarFontSize"), 16, Ink, true), options, error));
+        var restoring = false;
+        timeline.SelectionChanged += (_, _) => Save();
+        month.SelectionChanged += (_, _) => Save();
+
+        void Save()
+        {
+            if (restoring || timeline.SelectedItem is not ComboBoxItem { Tag: int timelineSize } ||
+                month.SelectedItem is not ComboBoxItem { Tag: int monthSize }) return;
+            try
+            {
+                state.SetCalendarFontSizes(timelineSize, monthSize);
+                error.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                restoring = true;
+                Choose(timeline, state.Preferences.TimelineFontPercent);
+                Choose(month, state.Preferences.MonthFontPercent);
+                restoring = false;
+                error.Visibility = Visibility.Visible;
+            }
+        }
+
+        ComboBox FontChoice(string label, int value)
+        {
+            var combo = new ComboBox
+            {
+                MinHeight = 32, Margin = new(0, 4, 0, 0), Background = Brush(Backdrop),
+                Foreground = Brush(Ink), BorderBrush = Brush(Line)
+            };
+            combo.Resources.MergedDictionaries.Add(FluentTheme(state.Preferences.UsesDarkControls));
+            AutomationProperties.SetName(combo, label);
+            foreach (var size in UserSettings.CalendarFontLevels)
+                combo.Items.Add(new ComboBoxItem { Content = $"{size} %", Tag = size });
+            Choose(combo, value);
+            return combo;
+        }
+
+        static void Choose(ComboBox combo, int value)
+        {
+            foreach (ComboBoxItem item in combo.Items)
+                if (Equals(item.Tag, value)) { combo.SelectedItem = item; return; }
         }
     }
 

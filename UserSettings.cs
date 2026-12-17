@@ -17,7 +17,8 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     int TimelineZoom = UserSettings.DefaultZoom, ThemeAccent AccentColor = ThemeAccent.Purple,
     bool ShowCompletedTasks = true, List<SavedView>? SavedViews = null, Guid? ActiveSavedViewId = null,
     Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech,
-    AppTheme? Theme = null, PlanningOrder TaskOrder = PlanningOrder.Date, bool GroupTasksByProject = false)
+    AppTheme? Theme = null, PlanningOrder TaskOrder = PlanningOrder.Date, bool GroupTasksByProject = false,
+    int TimelineFontPercent = UserSettings.DefaultFontPercent, int MonthFontPercent = UserSettings.DefaultFontPercent)
 {
     [JsonIgnore]
     public AppTheme AppearanceMode => Theme ?? (DarkMode ? AppTheme.Dark : AppTheme.Light);
@@ -27,6 +28,8 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
 
     public const int DefaultZoom = 100;
     public static IReadOnlyList<int> TimelineZoomLevels { get; } = [75, 100, 125, 150, 200];
+    public const int DefaultFontPercent = 100;
+    public static IReadOnlyList<int> CalendarFontLevels { get; } = [80, 90, 100, 110, 120, 130, 140, 150];
     public const int DefaultWorkStart = 8 * 60;
     public const int DefaultWorkEnd = 17 * 60;
     public const int DefaultTaskMinutes = 30;
@@ -49,6 +52,10 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
                 settings = settings with { TaskDurationMinutes = DefaultTaskMinutes };
             if (!TimelineZoomLevels.Contains(settings.TimelineZoom))
                 settings = settings with { TimelineZoom = DefaultZoom };
+            if (!CalendarFontLevels.Contains(settings.TimelineFontPercent))
+                settings = settings with { TimelineFontPercent = DefaultFontPercent };
+            if (!CalendarFontLevels.Contains(settings.MonthFontPercent))
+                settings = settings with { MonthFontPercent = DefaultFontPercent };
             if (!Enum.IsDefined(settings.AccentColor)) settings = settings with { AccentColor = ThemeAccent.Purple };
             if (settings.Theme is { } theme && !Enum.IsDefined(theme)) settings = settings with { Theme = null };
             if (!Enum.IsDefined(settings.Language)) settings = settings with { Language = AppLanguage.Czech };

@@ -1138,4 +1138,16 @@ Přetažením úkol naplánujete</value>
   <data name="MonthDayCreateHint" xml:space="preserve">
     <value>Dvojklikem přidáte událost nebo úkol.</value>
   </data>
+  <data name="CalendarFontSize" xml:space="preserve">
+    <value>Velikost textu v kalendáři</value>
+  </data>
+  <data name="TimelineFontSize" xml:space="preserve">
+    <value>Časová osa (Den, 3 dny, Týden)</value>
+  </data>
+  <data name="MonthFontSize" xml:space="preserve">
+    <value>Měsíční pohled</value>
+  </data>
+  <data name="SaveCalendarFontSizesFailed" xml:space="preserve">
+    <value>Velikost textu se nepodařilo uložit.</value>
+  </data>
 </root>
