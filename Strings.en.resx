@@ -1135,4 +1135,7 @@ Drag to schedule this task</value>
   <data name="SavePlanningOrderFailed" xml:space="preserve">
     <value>Could not save the task order.</value>
   </data>
+  <data name="MonthDayCreateHint" xml:space="preserve">
+    <value>Double-click to add an event or task.</value>
+  </data>
 </root>

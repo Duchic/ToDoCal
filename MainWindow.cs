@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using static ToDoCal.Ui;
 
 using static ToDoCal.Localization;
@@ -22,6 +23,7 @@ internal sealed class MainWindow : Window
     private readonly CalendarFeed feed;
     private readonly EntryActions entryActions;
     private readonly ContentControl frame = new();
+    private readonly DispatcherTimer monthDayNavigation = new(DispatcherPriority.Input);
     private DateTime focusDate = DateTime.Today;
     private AgendaView view = AgendaView.ThreeDays;
     private DayRange renderedRange;
@@ -59,6 +61,7 @@ internal sealed class MainWindow : Window
     private string? zoomError;
     private PlanningTab planningTab;
     private enum PlanningTab { Undated, Untimed, Overdue }
+    private enum MonthClickTarget { Outside, Background, Date, Item }
     private sealed record DraggedEntry(Entry Item, DateTime Day);
     private delegate void DrawTimelinePreview(Entry draft, DateTime slot, Border? resizingCard = null);
     public event Action? RefreshRequested;
@@ -88,6 +91,12 @@ internal sealed class MainWindow : Window
         Content = frame;
         frame.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         frame.VerticalContentAlignment = VerticalAlignment.Stretch;
+        monthDayNavigation.Interval = TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime);
+        monthDayNavigation.Tick += (_, _) =>
+        {
+            monthDayNavigation.Stop();
+            if (view == AgendaView.Month && monthDayNavigation.Tag is DateTime day) Navigate(day, AgendaView.Day);
+        };
         state.Changed += () => { if (IsVisible) Render(); };
         state.LanguageChanged += () =>
         {
@@ -143,7 +152,11 @@ internal sealed class MainWindow : Window
                 e.Handled = true;
             }
         };
-        IsVisibleChanged += (_, _) => { if (IsVisible) Render(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) Render();
+            else monthDayNavigation.Stop();
+        };
         Render();
     }
 
@@ -194,6 +207,7 @@ internal sealed class MainWindow : Window
 
     private void Navigate(DateTime date, AgendaView? mode = null, TimeSpan? at = null)
     {
+        monthDayNavigation.Stop();
         if (date.Date != focusDate || mode is { } next && next != view) agendaOffset = 0;
         focusDate = date.Date;
         view = mode ?? view;
@@ -1638,6 +1652,9 @@ internal sealed class MainWindow : Window
             var header = Button(day.Day.ToString(), () => Navigate(day, AgendaView.Day),
                 selected ? AccentFill : bg, selected ? OnAccent : inMonth ? Ink : Muted,
                 Agenda.Date(day, Translate("FullWeekdayDateFormat")), 23, new(7, 0, 7, 0), 11);
+            var createHint = Translate("MonthDayCreateHint");
+            header.ToolTip = $"{header.ToolTip}\n{createHint}";
+            AutomationProperties.SetHelpText(header, createHint);
             header.HorizontalAlignment = HorizontalAlignment.Left;
             header.Margin = new(3, 2, 0, 0);
             DockPanel.SetDock(header, Dock.Top);
@@ -1673,25 +1690,53 @@ internal sealed class MainWindow : Window
             cell.Children.Add(agenda);
             var border = Box(cell, bg, stroke: Line);
             border.BorderThickness = new(1, 1, 0, 0);
-            border.PreviewMouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ClickCount != 2 || dragging || creatingFromCalendar || Keyboard.Modifiers != ModifierKeys.None ||
-                    (e.OriginalSource != agenda && e.OriginalSource != border) || !border.CaptureMouse()) return;
-                e.Handled = true;
-            };
-            border.PreviewMouseLeftButtonUp += (_, e) =>
-            {
-                if (!border.IsMouseCaptured) return;
-                border.ReleaseMouseCapture();
-                e.Handled = true;
-                var target = border.InputHitTest(e.GetPosition(border));
-                if (target == agenda || target == border)
-                    entryActions.OpenCreationMenu(day, task => _ = CreateFromCalendarAsync(task, day));
-            };
+            EnableMonthDayClick(border, header, day);
             EnableDayDrop(border, day);
             Put(month, border, index % 7, index / 7);
         }
         dock.Children.Add(month);
         return dock;
+    }
+
+    private void EnableMonthDayClick(Border cell, Button date, DateTime day)
+    {
+        var doubleClick = false;
+        cell.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (dragging || creatingFromCalendar || Keyboard.Modifiers != ModifierKeys.None) return;
+            var target = Target(e.OriginalSource as DependencyObject);
+            var create = e.ClickCount == 2 && target is (MonthClickTarget.Date or MonthClickTarget.Background);
+            if ((!create && target != MonthClickTarget.Date) || !cell.CaptureMouse()) return;
+            doubleClick = create;
+            if (doubleClick) monthDayNavigation.Stop();
+            e.Handled = true;
+        };
+        cell.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (!cell.IsMouseCaptured) return;
+            var target = Target(cell.InputHitTest(e.GetPosition(cell)) as DependencyObject);
+            cell.ReleaseMouseCapture();
+            e.Handled = true;
+            if (doubleClick && target is (MonthClickTarget.Date or MonthClickTarget.Background))
+                entryActions.OpenCreationMenu(day, task => _ = CreateFromCalendarAsync(task, day));
+            else if (!doubleClick && target == MonthClickTarget.Date)
+            {
+                monthDayNavigation.Stop();
+                monthDayNavigation.Tag = day;
+                monthDayNavigation.Start();
+            }
+        };
+
+        MonthClickTarget Target(DependencyObject? element)
+        {
+            while (element is not null)
+            {
+                if (element == date) return MonthClickTarget.Date;
+                if (element == cell) return MonthClickTarget.Background;
+                if (element is ButtonBase) return MonthClickTarget.Item;
+                element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
+            return MonthClickTarget.Outside;
+        }
     }
 }

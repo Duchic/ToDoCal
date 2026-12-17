@@ -1135,4 +1135,7 @@ Přetažením úkol naplánujete</value>
   <data name="SavePlanningOrderFailed" xml:space="preserve">
     <value>Řazení úkolů se nepodařilo uložit.</value>
   </data>
+  <data name="MonthDayCreateHint" xml:space="preserve">
+    <value>Dvojklikem přidáte událost nebo úkol.</value>
+  </data>
 </root>
