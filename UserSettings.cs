@@ -14,6 +14,9 @@ internal sealed record MainWindowSize(double Width, double Height, bool Maximize
 {
     public bool IsValid() => double.IsFinite(Width) && double.IsFinite(Height) && Width > 0 && Height > 0;
 }
+internal sealed record CalendarLayout(AgendaView View = AgendaView.ThreeDays, bool CalendarsExpanded = false,
+    bool ProjectsExpanded = false, bool PlanningOpen = false, int PlanningTab = 0, double PlanningWidth = 0,
+    double? TimelineOffset = null, DateTime? FocusedDate = null);
 
 internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bool>? VisibleGroups = null,
     int WorkStartMinutes = UserSettings.DefaultWorkStart, int WorkEndMinutes = UserSettings.DefaultWorkEnd,
@@ -23,7 +26,7 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
     Dictionary<string, List<WorkBlock>>? WorkBlocks = null, AppLanguage Language = AppLanguage.Czech,
     AppTheme? Theme = null, PlanningOrder TaskOrder = PlanningOrder.Date, bool GroupTasksByProject = false,
     int TimelineFontPercent = UserSettings.DefaultFontPercent, int MonthFontPercent = UserSettings.DefaultFontPercent,
-    MainWindowSize? WindowSize = null)
+    MainWindowSize? WindowSize = null, CalendarLayout? Layout = null)
 {
     [JsonIgnore]
     public AppTheme AppearanceMode => Theme ?? (DarkMode ? AppTheme.Dark : AppTheme.Light);
@@ -65,6 +68,17 @@ internal sealed record UserSettings(bool DarkMode = false, Dictionary<string, bo
             if (settings.Theme is { } theme && !Enum.IsDefined(theme)) settings = settings with { Theme = null };
             if (!Enum.IsDefined(settings.Language)) settings = settings with { Language = AppLanguage.Czech };
             if (!Enum.IsDefined(settings.TaskOrder)) settings = settings with { TaskOrder = PlanningOrder.Date };
+            if (settings.Layout is { } layout)
+            {
+                settings = settings with { Layout = layout with
+                {
+                    View = Enum.IsDefined(layout.View) ? layout.View : AgendaView.ThreeDays,
+                    PlanningTab = Math.Clamp(layout.PlanningTab, 0, 2),
+                    PlanningWidth = double.IsFinite(layout.PlanningWidth) ? Math.Clamp(layout.PlanningWidth, 0, 700) : 0,
+                    TimelineOffset = layout.TimelineOffset is { } offset && double.IsFinite(offset) && offset >= 0 ? offset : null,
+                    FocusedDate = layout.FocusedDate is { Year: >= 1900 and <= 9998 } day ? day.Date : null
+                } };
+            }
             if (settings.SavedViews is { } views)
             {
                 settings = settings with

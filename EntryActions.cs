@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -56,6 +57,9 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
             menuDark = useDark;
         }
         menu.Items.Clear();
+        if (state.Demo || (item.IsTask ? state.HasTodoist : state.CanWriteGoogle))
+            menu.Items.Add(Command(Translate(item.IsTask ? "DuplicateTask" : "DuplicateEvent"),
+                () => _ = DuplicateAsync(item), Glyph("\uE8C8", Accent)));
         if (!state.CanEdit(item) || state.IsPending(item))
         {
             menu.Items.Add(new MenuItem { IsEnabled = false, Header = state.IsPending(item)
@@ -100,6 +104,24 @@ internal sealed class EntryActions(Window owner, AppState state, bool dark = fal
         menu.Items.Add(deadline);
         menu.Items.Add(Command(Translate("MoveToProjectOrSection"), () => PickDestination([task],
             (project, section) => _ = state.MoveAsync(task, DestinationFor(task, project, section))), Glyph("\uE8B7", Accent)));
+    }
+
+    private async Task DuplicateAsync(Entry item)
+    {
+        InDialog = true;
+        try
+        {
+            if (item.IsTask && state.Projects.Count == 0) await state.ReloadTasksAsync();
+            var groups = (item.IsTask ? state.Projects : state.Calendars).Where(group => group.Writable).ToArray();
+            if (groups.Length == 0)
+            {
+                MessageBox.Show(owner, Translate(item.IsTask ? "NoAvailableTodoistProject" : "NoWritableCalendar"), "ToDoCal");
+                return;
+            }
+            new EntryEditor(owner, state, item.IsTask, item.Start?.Date ?? DateTime.Today, null, groups, template: item).ShowDialog();
+        }
+        catch (Exception ex) { MessageBox.Show(owner, Api.UserError(ex), "ToDoCal"); }
+        finally { InDialog = false; }
     }
 
     public void EditWorkBlock(Entry item, DateTime day, bool add)

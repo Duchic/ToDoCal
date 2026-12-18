@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ internal sealed class EntryEditor : Window
 {
     private readonly AppState state;
     private readonly Entry? original;
+    private readonly Entry? template;
     private readonly bool task;
     private readonly string id = Guid.NewGuid().ToString("N");
     private readonly TextBox title;
@@ -30,6 +32,11 @@ internal sealed class EntryEditor : Window
     private readonly CheckBox noDate;
     private readonly ComboBox group;
     private readonly ComboBox priority;
+    private readonly ComboBox section;
+    private readonly TextBox labels;
+    private readonly DatePicker deadline;
+    private readonly TextBox recurrence;
+    private bool invalidDeadline;
     private readonly TextBlock durationLabel = Text("", 12, Muted, true);
     private readonly TextBlock error = Wrap("", 13, Danger);
     private readonly StackPanel inputs;
@@ -38,13 +45,15 @@ internal sealed class EntryEditor : Window
     private bool saving;
 
     public EntryEditor(Window owner, AppState state, bool task, DateTime focusDate, Entry? original,
-        IReadOnlyList<AgendaGroup> groups, TimelineSlot? slot = null)
+        IReadOnlyList<AgendaGroup> groups, TimelineSlot? slot = null, Entry? template = null)
     {
         this.state = state;
         this.original = original;
+        this.template = template;
         this.task = task;
         Owner = owner;
-        Title = original is null ? task ? Translate("NewTask") : Translate("NewEvent") : task ? Translate("EditTask") : Translate("EditEvent");
+        Title = template is not null ? Translate(task ? "DuplicateTask" : "DuplicateEvent") :
+            original is null ? task ? Translate("NewTask") : Translate("NewEvent") : task ? Translate("EditTask") : Translate("EditEvent");
         Width = 505;
         MaxHeight = SystemParameters.WorkArea.Height - 28;
         SizeToContent = SizeToContent.Height;
@@ -60,44 +69,57 @@ internal sealed class EntryEditor : Window
             Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml")
         });
 
-        var start = original?.Start ?? slot?.Start ?? focusDate.Date.AddHours(9);
-        var end = original?.End ?? slot?.End ?? start.AddMinutes(task && slot is not null ? state.Preferences.TaskDurationMinutes : 60);
-        var hasAllDay = original?.AllDay ?? (task && slot is null);
-        title = Input(original?.Title ?? "");
-        notes = Input(original?.Notes ?? "");
+        var source = original ?? template;
+        var start = source?.Start ?? slot?.Start ?? focusDate.Date.AddHours(9);
+        var end = source?.End ?? slot?.End ?? start.AddMinutes(task && slot is not null ? state.Preferences.TaskDurationMinutes : 60);
+        var hasAllDay = source?.AllDay ?? (task && slot is null);
+        title = Input(source?.Title ?? "");
+        notes = Input(source?.Notes ?? "");
         notes.AcceptsReturn = true;
         notes.TextWrapping = TextWrapping.Wrap;
         notes.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         notes.Height = 88;
-        location = Input(original?.Location ?? "");
+        location = Input(source?.Location ?? "");
         startDay = DateInput(start);
         endDay = DateInput(hasAllDay && !task ? end.AddDays(-1) : end);
         startTime = Input(Agenda.Date(start, "HH:mm"));
         endTime = Input(Agenda.Date(end, "HH:mm"));
-        var plannedDuration = slot is not null ? end - start : original?.End - original?.Start;
+        var plannedDuration = slot is not null ? end - start : source?.End - source?.Start;
         duration = Input(plannedDuration is { } span
             ? (hasAllDay ? (int)span.TotalDays : (int)span.TotalMinutes).ToString(CultureInfo.InvariantCulture) : "");
         allDay = Choice(task ? Translate("NoSpecificTime") : Translate("AllDay"), hasAllDay);
-        noDate = Choice(Translate("NoDate"), task && original is { Start: null });
-        if (original?.Recurring == true) noDate.IsEnabled = false;
+        noDate = Choice(Translate("NoDate"), task && source is { Start: null });
         group = new ComboBox
         {
             ItemsSource = groups, FontSize = 14, MinHeight = 32, IsEnabled = original is null,
             Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
         };
         group.ItemTemplate = ChoiceTemplate();
-        group.SelectedItem = groups.FirstOrDefault(x => x.Id == original?.GroupId)
+        group.SelectedItem = groups.FirstOrDefault(x => x.Id == source?.GroupId)
             ?? groups.FirstOrDefault(x => x.Primary && state.IsVisible(x, task))
             ?? groups.FirstOrDefault(x => state.IsVisible(x, task)) ?? groups.FirstOrDefault();
         priority = new ComboBox
         {
             ItemsSource = new[] { Translate("PriorityHighest"), Translate("PriorityHigh"), Translate("PriorityMedium"), Translate("PriorityNormal") },
-            SelectedIndex = 4 - (original?.Priority ?? 1), FontSize = 14, MinHeight = 32,
+            SelectedIndex = 4 - (source?.Priority ?? 1), FontSize = 14, MinHeight = 32,
             Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
         };
         priority.ItemTemplate = ChoiceTemplate();
+        section = new ComboBox { MinHeight = 32, FontSize = 14, IsEnabled = false };
+        labels = Input(string.Join(", ", source?.Labels ?? []));
+        deadline = DateInput(start);
+        deadline.SelectedDate = source?.Deadline;
+        deadline.DateValidationError += (_, e) => { invalidDeadline = true; e.ThrowException = false; };
+        deadline.SelectedDateChanged += (_, _) => invalidDeadline = false;
+        recurrence = Input(source?.RecurrenceRule ?? "");
 
         inputs = Stack(Field(Translate("Name"), title), Field(task ? Translate("TodoistProject") : Translate("GoogleCalendarField"), group));
+        if (task)
+        {
+            inputs.Children.Add(Field(Translate("Section"), section));
+            if (original?.ParentId is not null) inputs.Children.Add(Wrap(Translate("SubtaskSectionHint"), 11, Muted));
+            inputs.Children.Add(Field(Translate("TaskLabelsField"), labels));
+        }
         if (original?.Recurring == true)
         {
             var hint = Wrap(Translate("RescheduleThisOccurrence"), 12, Muted);
@@ -116,6 +138,9 @@ internal sealed class EntryEditor : Window
             durationField.Margin = new(0, 8, 0, 0);
             durationLabel.Margin = new(0, 0, 0, 4);
             inputs.Children.Add(Pair(Field(Translate("Priority"), priority), durationField));
+            inputs.Children.Add(Pair(Field(Translate("Deadline"), deadline), Field(Translate("RepeatRule"), recurrence)));
+            inputs.Children.Add(Wrap(Translate("RepeatRuleHint"), 11, Muted));
+            LoadSections(source);
         }
         else
         {
@@ -157,11 +182,59 @@ internal sealed class EntryEditor : Window
             ((FrameworkElement)startFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
             ((FrameworkElement)endFields.Children[1]).Visibility = wholeDay ? Visibility.Collapsed : Visibility.Visible;
             duration.IsEnabled = !undated;
+            recurrence.IsEnabled = !undated;
+            noDate.IsEnabled = !task || string.IsNullOrWhiteSpace(recurrence.Text);
             var label = wholeDay ? Translate("DurationDays") : Translate("DurationMinutes");
             if (durationLabel.Text.Length > 0 && durationLabel.Text != label) duration.Clear();
             durationLabel.Text = label;
             AutomationProperties.SetName(duration, label);
         }
+    }
+
+    private void LoadSections(Entry? source)
+    {
+        IReadOnlyList<TodoistSection> available = [];
+        // The lifetime starts when the dialog is shown; the request is cancelled when it closes.
+        var request = new CancellationTokenSource();
+        var selectedProject = source?.GroupId;
+        var selectedSection = source?.SectionId;
+
+        void Populate()
+        {
+            section.Items.Clear();
+            section.Items.Add(new ComboBoxItem { Content = Translate("NoSection") });
+            section.SelectedIndex = 0;
+            if (group.SelectedItem is not AgendaGroup target) return;
+            var choices = available.Where(x => x.ProjectId == target.Id).ToList();
+            if (target.Id == selectedProject && selectedSection is { } id && choices.All(x => x.Id != id))
+                choices.Add(new(id, target.Id, Translate("CurrentSection")));
+            foreach (var choice in choices)
+            {
+                var row = new ComboBoxItem { Content = choice.Name, Tag = choice.Id };
+                section.Items.Add(row);
+                if (target.Id == selectedProject && choice.Id == selectedSection) section.SelectedItem = row;
+            }
+        }
+
+        Populate();
+        group.SelectionChanged += (_, _) => Populate();
+        Closed += (_, _) => { request.Cancel(); request.Dispose(); };
+        Loaded += async (_, _) =>
+        {
+            try { available = await state.TaskSectionsAsync(request.Token); }
+            catch (Exception) when (!request.IsCancellationRequested)
+            {
+                section.ToolTip = Translate("SectionsUnavailable");
+            }
+            catch (Exception) when (request.IsCancellationRequested) { return; }
+            if (request.IsCancellationRequested) return;
+            Populate();
+            section.IsEnabled = true;
+        };
+        recurrence.TextChanged += (_, _) =>
+        {
+            noDate.IsEnabled = string.IsNullOrWhiteSpace(recurrence.Text);
+        };
     }
 
     private async void Save()
@@ -188,6 +261,10 @@ internal sealed class EntryEditor : Window
             throw new InvalidOperationException(Translate("ChooseSource"));
         var undated = noDate.IsChecked == true;
         var wholeDay = !undated && allDay.IsChecked == true;
+        if (task && (invalidDeadline || deadline.SelectedDate is { Year: < 1900 or > 9998 }))
+            throw new InvalidOperationException(Translate("EnterValidDate"));
+        var repeat = task ? recurrence.Text.Trim() : "";
+        if (repeat.Length > 0 && undated) throw new InvalidOperationException(Translate("RecurringTaskRequiresDate"));
         DateTime? start = null;
         DateTime? end = null;
         if (!undated)
@@ -208,12 +285,22 @@ internal sealed class EntryEditor : Window
             }
         }
         var draft = original ?? new Entry(id, "", target.Name, null, null);
+        var selectedSection = task ? (section.SelectedItem as ComboBoxItem)?.Tag as string : null;
         return draft with
         {
             Title = title.Text.Trim(), Notes = notes.Text, Source = target.Name, GroupId = target.Id,
             Location = task ? null : location.Text.Trim(), Start = start, End = end,
             Priority = task ? 4 - priority.SelectedIndex : 0, AllDay = wholeDay,
-            Color = task ? null : target.Color ?? draft.Color
+            Color = task ? null : target.Color ?? draft.Color,
+            SectionId = task ? selectedSection : null,
+            ParentId = task && selectedSection == original?.SectionId ? original?.ParentId : null,
+            Labels = task ? labels.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.Ordinal).ToArray() : null,
+            Deadline = task ? deadline.SelectedDate?.Date : null,
+            Recurring = task ? repeat.Length > 0 || original is { Recurring: true, RecurrenceRule: null } : draft.Recurring,
+            RecurrenceRule = repeat.Length > 0 ? repeat : null,
+            RecurrenceLanguage = repeat.Length > 0 ? repeat == (original ?? template)?.RecurrenceRule
+                ? (original ?? template)?.RecurrenceLanguage ?? "en" : "en" : null
         };
     }
 

@@ -269,7 +269,9 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             DurationWithoutTime: durationWithoutTime, Deadline: deadline is null ? null : Api.ParseDate(deadline),
             SectionId: item.Field("section_id"), Labels: labels,
             CreatedAt: DateTimeOffset.TryParse(item.Field("added_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal,
-                out var created) ? created : null);
+                out var created) ? created : null,
+            RecurrenceRule: dueObject.Flag("is_recurring") ? dueObject.Field("string") : null,
+            RecurrenceLanguage: dueObject.Flag("is_recurring") ? dueObject.Field("lang") : null);
     }
 
     public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
@@ -290,11 +292,17 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         if (original is null || original.Title != draft.Title) args["content"] = draft.Title;
         if (original is null || original.Notes != draft.Notes) args["description"] = draft.Notes ?? "";
         if (original is null || original.Priority != draft.Priority) args["priority"] = draft.Priority;
+        if (!(draft.Labels ?? []).SequenceEqual(original?.Labels ?? [], StringComparer.Ordinal))
+            args["labels"] = draft.Labels ?? [];
         if (draft.Deadline?.Date != original?.Deadline?.Date)
             args["deadline"] = draft.Deadline is { } deadline ? new { date = Api.Date(deadline) } : null;
 
         JsonElement currentDue = default;
-        if (original is null) args["project_id"] = draft.GroupId;
+        if (original is null)
+        {
+            args["project_id"] = draft.GroupId;
+            if (draft.SectionId is not null) args["section_id"] = draft.SectionId;
+        }
         else
         {
             args["id"] = original.Id;
@@ -302,7 +310,9 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             fresh.TryGetProperty("due", out currentDue);
         }
 
-        if (original is null || original.Start != draft.Start || original.AllDay != draft.AllDay)
+        var repeatChanged = original is null || original.Recurring != draft.Recurring ||
+            original.RecurrenceRule != draft.RecurrenceRule;
+        if (repeatChanged || original!.Start != draft.Start || original.AllDay != draft.AllDay)
         {
             if (draft.Start is { } start)
             {
@@ -310,16 +320,17 @@ internal sealed class Todoist(string token, HttpClient? http = null)
                 var dueDate = draft.AllDay ? Api.Date(start) : zone is null
                     ? Api.FloatingTime(start) : new DateTimeOffset(start).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
                 Dictionary<string, object?> updatedDue = new() { ["date"] = dueDate };
-                if (currentDue.Flag("is_recurring"))
+                if (draft.Recurring)
                 {
                     updatedDue["is_recurring"] = true;
-                    updatedDue["string"] = currentDue.Field("string");
-                    if (currentDue.Field("lang") is { } language) updatedDue["lang"] = language;
+                    updatedDue["string"] = repeatChanged ? draft.RecurrenceRule ?? currentDue.Field("string") : currentDue.Field("string") ?? draft.RecurrenceRule;
+                    var language = repeatChanged ? draft.RecurrenceLanguage ?? currentDue.Field("lang") : currentDue.Field("lang") ?? draft.RecurrenceLanguage;
+                    if (language is not null) updatedDue["lang"] = language;
                 }
                 if (!draft.AllDay && zone is not null) updatedDue["timezone"] = zone;
                 args["due"] = updatedDue;
             }
-            else if (currentDue.Flag("is_recurring"))
+            else if (draft.Recurring)
                 throw new InvalidOperationException(Translate("RecurringTaskRequiresDate"));
             else if (original is not null) args["due"] = null;
         }
@@ -332,24 +343,32 @@ internal sealed class Todoist(string token, HttpClient? http = null)
                     unit = draft.AllDay ? "day" : "minute" };
             else if (original?.End is not null) args["duration"] = null;
         }
-        if (original is not null && args.Count == 1) return original.Id;
+        if (original is not null)
+        {
+            var commands = new List<Dictionary<string, object>>();
+            if (args.Count > 1) commands.Add(Command("item_update", Guid.NewGuid().ToString("D"), args));
+            if (original.GroupId != draft.GroupId || original.SectionId != draft.SectionId || original.ParentId != draft.ParentId)
+                commands.Add(Command("item_move", Guid.NewGuid().ToString("D"), MoveArguments(original, draft)));
+            if (commands.Count > 0)
+            {
+                using var result = await SendCommandsAsync(commands, cancel);
+            }
+            return original.Id;
+        }
 
-        var commandId = (original is null ? Guid.ParseExact(draft.Id, "N") : Guid.NewGuid()).ToString("D");
-        using var json = await SendCommandAsync(original is null ? "item_add" : "item_update", commandId, args,
-            original is null ? draft.Id : null, cancel);
-        if (original is not null) return original.Id;
+        var commandId = Guid.ParseExact(draft.Id, "N").ToString("D");
+        using var json = await SendCommandAsync("item_add", commandId, args, draft.Id, cancel);
         if (json.RootElement.TryGetProperty("temp_id_mapping", out var mapping) && mapping.Field(draft.Id) is { } id)
             return id;
         throw new InvalidOperationException(Translate("MissingCreatedTaskId"));
     }
 
-    public async Task MoveAsync(Entry original, Entry target, CancellationToken cancel)
+    private static Dictionary<string, object?> MoveArguments(Entry original, Entry target)
     {
-        await CurrentTaskAsync(original, cancel);
         Dictionary<string, object?> args = new() { ["id"] = original.Id };
         if (target.SectionId is { } section) args["section_id"] = section;
         else args["project_id"] = target.GroupId;
-        using var result = await SendCommandAsync("item_move", Guid.NewGuid().ToString("D"), args, null, cancel);
+        return args;
     }
 
     private async Task<JsonElement> CurrentTaskAsync(Entry original, CancellationToken cancel)
@@ -362,21 +381,32 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         return fresh.RootElement.Clone();
     }
 
-    private async Task<JsonDocument> SendCommandAsync(string type, string commandId,
+    private Task<JsonDocument> SendCommandAsync(string type, string commandId,
         Dictionary<string, object?> args, string? temporaryId, CancellationToken cancel)
+        => SendCommandsAsync([Command(type, commandId, args, temporaryId)], cancel);
+
+    private static Dictionary<string, object> Command(string type, string commandId,
+        Dictionary<string, object?> args, string? temporaryId = null)
     {
         Dictionary<string, object> command = new()
         {
             ["type"] = type, ["uuid"] = commandId, ["args"] = args
         };
         if (temporaryId is not null) command["temp_id"] = temporaryId;
-        var json = await SendSyncAsync(JsonSerializer.Serialize(new[] { command }), cancel);
-        if (json.RootElement.TryGetProperty("sync_status", out var status) && status.Field(commandId) == "ok")
-            return json;
-        var premiumOnly = status.ValueKind == JsonValueKind.Object && status.TryGetProperty(commandId, out var error) &&
-            error.Field("error_tag") == "PREMIUM_ONLY";
+        return command;
+    }
+
+    private async Task<JsonDocument> SendCommandsAsync(IReadOnlyList<Dictionary<string, object>> commands, CancellationToken cancel)
+    {
+        var json = await SendSyncAsync(JsonSerializer.Serialize(commands), cancel);
+        json.RootElement.TryGetProperty("sync_status", out var status);
+        var ids = commands.Select(command => (string)command["uuid"]).ToArray();
+        if (ids.All(id => status.Field(id) == "ok")) return json;
+        var partial = ids.Any(id => status.Field(id) == "ok");
+        var premiumOnly = status.ValueKind == JsonValueKind.Object && ids.Any(id => status.TryGetProperty(id, out var error) &&
+            error.Field("error_tag") == "PREMIUM_ONLY");
         json.Dispose();
-        throw new InvalidOperationException(premiumOnly ? Translate("TodoistPlanRequired")
+        throw new InvalidOperationException(partial ? Translate("PartialTaskEdit") : premiumOnly ? Translate("TodoistPlanRequired")
             : Translate("TodoistRejectedChange"));
     }
 

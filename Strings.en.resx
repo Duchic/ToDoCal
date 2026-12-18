@@ -1171,4 +1171,64 @@ Drag to schedule this task</value>
   <data name="RemoveCompletionHistoryFailed" xml:space="preserve">
     <value>The task is active again. Could not update its local history.</value>
   </data>
+  <data name="ResizePlanningPanel" xml:space="preserve">
+    <value>Resize the planning panel</value>
+  </data>
+  <data name="TaskLabelsField" xml:space="preserve">
+    <value>Labels (separated by commas)</value>
+  </data>
+  <data name="RepeatRule" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="RepeatRuleHint" xml:space="preserve">
+    <value>Use an English Todoist recurrence, e.g. every day or every Monday. Leave blank for a one-off task.</value>
+  </data>
+  <data name="SectionsUnavailable" xml:space="preserve">
+    <value>Sections could not be loaded. Reopen the editor and try again later.</value>
+  </data>
+  <data name="PartialTaskEdit" xml:space="preserve">
+    <value>Some changes were saved. Reopen the updated task to continue editing.</value>
+  </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>Duplicate task</value>
+  </data>
+  <data name="DuplicateEvent" xml:space="preserve">
+    <value>Duplicate event</value>
+  </data>
+  <data name="TimelineSelectionCount" xml:space="preserve">
+    <value>{0} items selected (Esc clears selection)</value>
+  </data>
+  <data name="TimelineSelectHint" xml:space="preserve">
+    <value>Ctrl-click to add this item to the group selection.</value>
+  </data>
+  <data name="MovingSelectedEntries" xml:space="preserve">
+    <value>Moving selected items…</value>
+  </data>
+  <data name="BatchEntriesMoved" xml:space="preserve">
+    <value>Moved {0} items.</value>
+  </data>
+  <data name="BatchEntriesPartial" xml:space="preserve">
+    <value>Moved {0} of {1} items. {2}</value>
+  </data>
+  <data name="AccountsChangedDuringMove" xml:space="preserve">
+    <value>An account changed during the move.</value>
+  </data>
+  <data name="WorkloadHistoryIncomplete" xml:space="preserve">
+    <value>Completed-task history may be incomplete.</value>
+  </data>
+  <data name="ProjectWorkload" xml:space="preserve">
+    <value>Project workload</value>
+  </data>
+  <data name="ProjectWorkloadExplanation" xml:space="preserve">
+    <value>Total scheduled time blocks for visible projects, including completed tasks. Overlapping tasks are added together.</value>
+  </data>
+  <data name="TotalPlannedTime" xml:space="preserve">
+    <value>Total planned time</value>
+  </data>
+  <data name="NoProjectHours" xml:space="preserve">
+    <value>No scheduled time blocks in this period.</value>
+  </data>
+  <data name="SubtaskSectionHint" xml:space="preserve">
+    <value>Changing the section makes this subtask a standalone task.</value>
+  </data>
 </root>

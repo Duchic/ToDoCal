@@ -267,10 +267,11 @@ internal sealed class AppState
         Changed?.Invoke();
     }
 
-    public void SaveWindowSize(MainWindowSize size)
+    public void SaveWindowSize(MainWindowSize size, CalendarLayout layout)
     {
-        if (!size.IsValid() || size == Preferences.WindowSize) return;
-        var updated = Preferences with { WindowSize = size };
+        if (!size.IsValid()) return;
+        var updated = Preferences with { WindowSize = size, Layout = layout };
+        if (updated == Preferences) return;
         try { updated.Save(settingsPath); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { return; }
         Preferences = updated;
@@ -472,9 +473,9 @@ internal sealed class AppState
         ? GetEntries(range, []).Concat(Tasks.Where(task => !InRange(task, range)))
         : events.Where(IsVisible).Concat(Tasks);
 
-    public IEnumerable<Entry> CompletedTasks(DayRange range)
+    public IEnumerable<Entry> CompletedTasks(DayRange range, bool includeHidden = false, IEnumerable<Entry>? archive = null)
     {
-        if (!Preferences.ShowCompletedTasks) return [];
+        if (!includeHidden && !Preferences.ShowCompletedTasks) return [];
         if (demo)
             return Agenda.Demo(range, DateTime.Today).Where(item => !demoEdits.ContainsKey(item.Id))
                 .Concat(demoEdits.Values).Where(item => demoCompleted.Contains(item.Id) && VisibleInRange(item))
@@ -482,12 +483,33 @@ internal sealed class AppState
 
         var open = tasks.Select(CompletionHistory.Key).ToHashSet();
         var names = projects.ToDictionary(project => project.Id, project => project.Name);
-        return remoteCompleted.Concat(completionHistory.Entries).DistinctBy(CompletionHistory.Key)
+        return (archive ?? remoteCompleted).Concat(completionHistory.Entries).DistinctBy(CompletionHistory.Key)
             .Where(item => !open.Contains(CompletionHistory.Key(item)) && VisibleInRange(item))
             .Select(item => item.GroupId is { } id && names.TryGetValue(id, out var name) ? item with { Source = name } : item);
 
         bool VisibleInRange(Entry item) => IsVisible(item) && (ScheduledCards(item, range).Any() ||
             item.Deadline is { } deadline && deadline.Date >= range.Start && deadline.Date < range.End);
+    }
+
+    public async Task<(IReadOnlyList<ProjectWorkload> Projects, string? Warning)> LoadProjectHoursAsync(DayRange range, CancellationToken cancel)
+    {
+        var source = todoist;
+        var useDemo = demo;
+        List<Entry>? archived = null;
+        string? warning = null;
+        if (!demo && source is not null)
+        {
+            try { archived = await source.LoadCompletedAsync(range, projects, cancel); }
+            catch (Exception ex) when (!cancel.IsCancellationRequested)
+            {
+                warning = Translate("WorkloadHistoryIncomplete") + " " + Api.UserError(ex);
+            }
+        }
+        cancel.ThrowIfCancellationRequested();
+        if (source != todoist || useDemo != demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
+        var cards = CalendarItems(range, []).Concat(CompletedTasks(range, includeHidden: true, archive: archived)
+            .SelectMany(item => ScheduledCards(item, range)));
+        return (Agenda.ProjectHours(range, cards), warning);
     }
 
     public IEnumerable<Entry> Subtasks(Entry parent, IEnumerable<Entry> archived)
@@ -571,9 +593,10 @@ internal sealed class AppState
     public Entry? OriginalTask(Entry item) => item.BlockId is null ? item :
         (demo ? demoEdits.Values.AsEnumerable() : tasks).FirstOrDefault(task => task.Id == item.Id);
 
-    public string? SaveWorkBlock(Entry item, DateTime start, DateTime end, bool add)
+    public string? SaveWorkBlock(Entry item, DateTime start, DateTime end, bool add, bool inBatch = false)
     {
-        if (OriginalTask(item) is not { } task || !CanPlanWorkBlocks(task)) return Translate("TaskCannotBeScheduled");
+        if (OriginalTask(item) is not { } task || !task.IsTask || task.Recurring || !CanEdit(task) ||
+            (inBatch ? pending.Contains(task.Id) : IsPending(task))) return Translate("TaskCannotBeScheduled");
         if (end - start < TimeSpan.FromMinutes(1) || end - start > TimeSpan.FromDays(1))
             return Translate("WorkBlockDurationOutOfRange");
         if (TimeZoneInfo.Local.IsInvalidTime(start) || TimeZoneInfo.Local.IsInvalidTime(end))
@@ -671,9 +694,7 @@ internal sealed class AppState
             {
                 var locationChanged = original is not null && (original.GroupId != draft.GroupId ||
                     original.SectionId != draft.SectionId || original.ParentId != draft.ParentId);
-                var id = draft.Id;
-                if (locationChanged) await currentTodoist.MoveAsync(original!, draft, CancellationToken.None);
-                else id = await currentTodoist.SaveAsync(draft, original, CancellationToken.None);
+                var id = await currentTodoist.SaveAsync(draft, original, CancellationToken.None);
                 if (currentTodoist != todoist) return null;
                 taskRequest?.Cancel();
                 if (locationChanged) UpdateSubtaskProjects(draft);
@@ -689,13 +710,17 @@ internal sealed class AppState
                 {
                     var change = original is null ? draft with { Id = $"{draft.GroupId}/{draft.Id}", RemoteId = draft.Id } : draft;
                     EventSaved?.Invoke(change with { Version = version });
-                    CalendarChanged?.Invoke();
+                    if (!inBatch) CalendarChanged?.Invoke();
                 }
             }
             else throw new InvalidOperationException(Translate("ConnectAccountInSettings"));
             return null;
         }
-        catch (Exception ex) { return Api.UserError(ex); }
+        catch (Exception ex)
+        {
+            if (!demo && draft.IsTask && original is not null && !inBatch) await ReloadTasksAsync();
+            return Api.UserError(ex);
+        }
         finally
         {
             pending.Remove(draft.Id);
@@ -723,6 +748,49 @@ internal sealed class AppState
     }
 
     public bool IsPending(Entry item) => pending.Contains(item.Id) || batchPending.Contains(item.Id);
+
+    public async Task<(int Moved, string? Error)> MoveEntriesAsync((Entry Original, Entry Draft)[] entries)
+    {
+        if (batchPending.Count > 0 || entries.Any(pair => IsPending(pair.Original) || !CanEdit(pair.Original)))
+            return (0, Translate("BatchMoveAlreadyRunning"));
+        var source = todoist;
+        var calendar = google;
+        var useDemo = demo;
+        var moved = 0;
+        string? failure = null;
+        batchPending.UnionWith(entries.Select(pair => pair.Original.Id));
+        ActionError = null;
+        Changed?.Invoke();
+        try
+        {
+            foreach (var (original, draft) in entries)
+            {
+                if (useDemo != demo || source != todoist || calendar != google)
+                {
+                    failure ??= Translate("AccountsChangedDuringMove");
+                    break;
+                }
+                var error = original.BlockId is not null && draft.Start is { } start && draft.End is { } end
+                    ? SaveWorkBlock(original, start, end, add: false, inBatch: true)
+                    : await SaveEntryAsync(draft, original, inBatch: true);
+                if (useDemo != demo || source != todoist || calendar != google)
+                {
+                    failure ??= Translate("AccountsChangedDuringMove");
+                    break;
+                }
+                if (error is null) moved++;
+                else failure ??= $"{original.Title} · {error}";
+            }
+            if (!demo && source == todoist && entries.Any(pair => pair.Original.IsTask)) await ReloadTasksAsync();
+            if (!demo && calendar == google && entries.Any(pair => !pair.Original.IsTask)) CalendarChanged?.Invoke();
+            return (moved, failure);
+        }
+        finally
+        {
+            batchPending.Clear();
+            Changed?.Invoke();
+        }
+    }
 
     public async Task<(HashSet<string> Moved, string? Error)> MoveTasksAsync(Entry[] selected,
         Func<Entry, Entry> change, bool moveProject)

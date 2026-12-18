@@ -35,6 +35,7 @@ internal sealed class MainWindow : Window
     private Border? planningHost;
     private double sourcesOffset;
     private double planningOffset;
+    private double planningWidth;
     private double? drawerAnimationStart;
     private DateTime lastDragScroll;
     private FrameworkElement? dropPreviewTarget;
@@ -60,13 +61,20 @@ internal sealed class MainWindow : Window
     private bool selectingTasks;
     private bool movingTasks;
     private readonly HashSet<string> selectedTasks = [];
+    private readonly HashSet<(string Id, Guid? Block)> timelineSelection = [];
+    private readonly Dictionary<DateTime, Canvas> timelineFields = [];
+    private readonly List<(Canvas Field, Border Card)> groupPreviews = [];
+    private DateTime? groupPreviewStart;
+    private Entry[] timelineEntries = [];
+    private string? timelineMoveStatus;
+    private bool timelineMoveError;
     private string? batchStatus;
     private bool batchError;
     private string? zoomError;
     private PlanningTab planningTab;
     private enum PlanningTab { Undated, Untimed, Overdue }
     private enum MonthClickTarget { Outside, Background, Date, Item }
-    private sealed record DraggedEntry(Entry Item, DateTime Day);
+    private sealed record DraggedEntry(Entry Item, DateTime Day, Entry[]? Group = null);
     private delegate void DrawTimelinePreview(Entry draft, DateTime slot, Border? resizingCard = null);
     public event Action? RefreshRequested;
     public event Action? TrayRequested;
@@ -84,6 +92,17 @@ internal sealed class MainWindow : Window
         this.state = state;
         entryActions = new(this, state);
         desiredOffset = WorkStartOffset;
+        if (state.Preferences.Layout is { } layout)
+        {
+            view = layout.View;
+            focusDate = layout.FocusedDate ?? DateTime.Today;
+            calendarsExpanded = layout.CalendarsExpanded;
+            projectsExpanded = layout.ProjectsExpanded;
+            planningOpen = layout.PlanningOpen;
+            planningTab = (PlanningTab)layout.PlanningTab;
+            planningWidth = layout.PlanningWidth;
+            desiredOffset = layout.TimelineOffset ?? desiredOffset;
+        }
         feed = new(state, Render);
         Title = "ToDoCal";
         Width = 1280;
@@ -148,6 +167,13 @@ internal sealed class MainWindow : Window
                 return;
             }
             if (dragging) return;
+            if (e.Key == Key.Escape && timelineSelection.Count > 0)
+            {
+                timelineSelection.Clear();
+                Render();
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 e.Handled = true;
@@ -202,7 +228,9 @@ internal sealed class MainWindow : Window
     {
         var bounds = fullscreen ? previousBounds : RestoreBounds;
         if (bounds.IsEmpty) return;
-        state.SaveWindowSize(new(bounds.Width, bounds.Height, lastWindowedState == WindowState.Maximized));
+        state.SaveWindowSize(new(bounds.Width, bounds.Height, lastWindowedState == WindowState.Maximized),
+            new(view, calendarsExpanded, projectsExpanded, planningOpen, (int)planningTab, planningWidth,
+                desiredOffset, focusDate == DateTime.Today ? null : focusDate));
     }
 
     public void OpenSettings(SettingsPage page)
@@ -236,6 +264,12 @@ internal sealed class MainWindow : Window
     private void Navigate(DateTime date, AgendaView? mode = null, TimeSpan? at = null)
     {
         monthDayNavigation.Stop();
+        if (date.Date != focusDate || mode is { } changed && changed != view)
+        {
+            timelineSelection.Clear();
+            timelineMoveStatus = null;
+            timelineMoveError = false;
+        }
         if (date.Date != focusDate || mode is { } next && next != view) agendaOffset = monthOffset = 0;
         focusDate = date.Date;
         view = mode ?? view;
@@ -305,11 +339,15 @@ internal sealed class MainWindow : Window
             return;
         }
         clockLine = null;
+        timelineFields.Clear();
         var range = CurrentRange;
         renderedRange = range;
         var openItems = state.GetEntries(range, feed.Events).ToArray();
         var completed = state.CompletedTasks(range).ToArray();
         var items = DisplayItems(range, completed);
+        timelineEntries = items.Where(item => !item.AllDay && item.Start is not null && state.CanEdit(item)).ToArray();
+        if (!feed.Loading && !state.LoadingTasks)
+            timelineSelection.IntersectWith(timelineEntries.Select(SelectionKey));
         var now = DateTime.Now;
         nextEventEnd = items.Select(item => item.CalendarEventEnd).Where(end => end > now).Min();
         var deadlines = DeadlinesIn(range, completed);
@@ -588,11 +626,13 @@ internal sealed class MainWindow : Window
         var count = Translate("AgendaCounts", items.Count(x => !x.IsTask), items.Where(x => x.IsTask && !x.Completed).DistinctBy(x => x.Id).Count());
         var completed = items.Where(x => x.Completed).DistinctBy(x => x.Id).Count();
         if (completed > 0) count += Translate("CompletedCountSuffix", completed);
-        var grid = Columns(Fill, GridLength.Auto, GridLength.Auto);
+        var grid = Columns(Fill, GridLength.Auto, GridLength.Auto, GridLength.Auto);
         grid.Margin = new(21, 5, 21, 7);
         var status = errors.Length > 0 ? string.Join("  •  ", errors)
             : feed.Loading || state.LoadingTasks ? Translate("LoadingAgenda") : count;
-        var label = Wrap(status, 12, errors.Length > 0 ? Danger : Muted);
+        if (timelineMoveStatus is { } feedback) status += "  ·  " + feedback;
+        if (timelineSelection.Count > 0) status += "  ·  " + Translate("TimelineSelectionCount", timelineSelection.Count);
+        var label = Wrap(status, 12, errors.Length > 0 || timelineMoveError ? Danger : Muted);
         label.MinHeight = 27;
         Put(grid, label, 0);
         if (state.LastCompletedTask is { } last && state.CanReopen(last) &&
@@ -611,6 +651,10 @@ internal sealed class MainWindow : Window
             AutomationProperties.SetItemStatus(drawerButton, planningOpen ? Translate("PanelOpen") : Translate("PanelClosed"));
             Put(grid, drawerButton, 2);
         }
+        var statistics = Button(Translate("ProjectWorkload"), () =>
+            new ProjectHoursWindow(this, state, focusDate, view).ShowDialog(), Surface, Accent, height: 28, stroke: Line);
+        statistics.Margin = new(7, 0, 0, 0);
+        Put(grid, statistics, 3);
         return grid;
     }
 
@@ -782,7 +826,8 @@ internal sealed class MainWindow : Window
         content.Children.Add(list);
 
         const double gap = 10;
-        double DrawerWidth(double available) => Math.Clamp(available * 0.28, 180, 277);
+        double DrawerWidth(double available) => Math.Clamp(planningWidth > 0 ? planningWidth : Math.Clamp(available * .28, 180, 277),
+            180, Math.Max(180, Math.Min(700, available - 350)));
         var width = DrawerWidth(Math.Max(0, (ActualWidth > 0 ? ActualWidth : Width) - 244));
         var open = planningOpen;
         var slide = new TranslateTransform();
@@ -798,6 +843,18 @@ internal sealed class MainWindow : Window
         AutomationProperties.SetName(host, Translate("TodoistTaskPlanning"));
         planningHost = host;
         Put(agendaBody, host, 1);
+        var splitter = new Thumb { Width = 8, Background = Brushes.Transparent, Cursor = Cursors.SizeWE,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch, IsEnabled = open,
+            ToolTip = Translate("ResizePlanningPanel") };
+        AutomationProperties.SetName(splitter, Translate("ResizePlanningPanel"));
+        Put(agendaBody, splitter, 1);
+        Panel.SetZIndex(splitter, 2);
+        splitter.DragDelta += (_, e) =>
+        {
+            planningWidth = Math.Clamp(host.Width - e.HorizontalChange, 180, Math.Max(180, Math.Min(700, agendaBody.ActualWidth - 350)));
+            SizeDrawer(agendaBody.ActualWidth);
+        };
+        if (!open) splitter.Visibility = Visibility.Collapsed;
         var animating = animationStart is { } from && from != host.Width && SystemParameters.ClientAreaAnimation;
         if (animating)
         {
@@ -912,11 +969,26 @@ internal sealed class MainWindow : Window
         finally { creatingFromCalendar = false; }
     }
 
-    private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day)
+    private static (string Id, Guid? Block) SelectionKey(Entry item) => (item.Id, item.BlockId);
+
+    private void EnableDrag(FrameworkElement target, FrameworkElement card, Entry item, DateTime day, bool selectable = false)
     {
         if (!state.CanEdit(item) || (!item.IsTask && item.Start is null) || state.IsPending(item)) return;
         Point? start = null;
-        target.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(target);
+        target.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (selectable && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                var key = SelectionKey(item);
+                if (!timelineSelection.Add(key)) timelineSelection.Remove(key);
+                timelineMoveStatus = null;
+                timelineMoveError = false;
+                e.Handled = true;
+                Render();
+                return;
+            }
+            start = e.GetPosition(target);
+        };
         target.PreviewMouseLeftButtonUp += (_, _) => start = null;
         target.PreviewMouseMove += (_, e) =>
         {
@@ -932,7 +1004,11 @@ internal sealed class MainWindow : Window
             card.Opacity = opacity * 0.42;
             try
             {
-                DragDrop.DoDragDrop(target, new DataObject(typeof(DraggedEntry), new DraggedEntry(item, day)), DragDropEffects.Move);
+                var group = selectable && timelineSelection.Contains(SelectionKey(item))
+                    ? timelineEntries.Where(entry => timelineSelection.Contains(SelectionKey(entry)) && !state.IsPending(entry))
+                        .DistinctBy(SelectionKey).ToArray() : [];
+                DragDrop.DoDragDrop(target, new DataObject(typeof(DraggedEntry), new DraggedEntry(item, day,
+                    group.Length > 1 ? group : null)), DragDropEffects.Move);
             }
             finally
             {
@@ -956,6 +1032,68 @@ internal sealed class MainWindow : Window
         clearDropPreview?.Invoke();
         clearDropPreview = null;
         dropPreviewTarget = null;
+        ClearGroupPreviews();
+    }
+
+    private void ClearGroupPreviews()
+    {
+        foreach (var (field, card) in groupPreviews) field.Children.Remove(card);
+        groupPreviews.Clear();
+        groupPreviewStart = null;
+    }
+
+    private void DrawGroupPreviews(DraggedEntry drag, Entry draft)
+    {
+        if (drag.Group is null || draft.Start is not { } target || drag.Item.Start is not { } start) return;
+        if (groupPreviewStart == target) return;
+        ClearGroupPreviews();
+        groupPreviewStart = target;
+        var shift = target - start;
+        foreach (var item in drag.Group.Where(item => SelectionKey(item) != SelectionKey(drag.Item)))
+        {
+            var moved = Agenda.ShiftScheduled(item, shift);
+            foreach (var (day, field) in timelineFields.Where(pair => moved.IsOn(pair.Key)))
+            {
+                var (top, bottom) = TimeBounds(moved, day);
+                var preview = Box(Text(moved.Title, TimelineFont(11), Accent, true), Soft, 4, new(5, 2, 5, 2), Accent);
+                preview.Width = Math.Max(0, field.ActualWidth - 4);
+                preview.Height = CardHeight(top, bottom);
+                preview.Opacity = .74;
+                preview.IsHitTestVisible = false;
+                preview.ClipToBounds = true;
+                Canvas.SetLeft(preview, 2);
+                Canvas.SetTop(preview, top + 1);
+                Panel.SetZIndex(preview, 2);
+                field.Children.Add(preview);
+                groupPreviews.Add((field, preview));
+            }
+        }
+    }
+
+    private async Task MoveTimelineGroupAsync(DraggedEntry drag, Entry draft)
+    {
+        if (drag.Group is not { } group || draft.Start is not { } target || drag.Item.Start is not { } start) return;
+        var shift = target - start;
+        if (shift == TimeSpan.Zero) return;
+        var ordered = shift > TimeSpan.Zero ? group.OrderByDescending(item => item.Start) : group.OrderBy(item => item.Start);
+        var entries = ordered.Select(item => (item, Agenda.ShiftScheduled(item, shift))).ToArray();
+        timelineMoveStatus = Translate("MovingSelectedEntries");
+        timelineMoveError = false;
+        Render();
+        try
+        {
+            var result = await state.MoveEntriesAsync(entries);
+            timelineMoveStatus = result.Error is null ? Translate("BatchEntriesMoved", result.Moved)
+                : Translate("BatchEntriesPartial", result.Moved, entries.Length, result.Error);
+            timelineMoveError = result.Error is not null;
+            timelineSelection.Clear();
+        }
+        catch (Exception ex)
+        {
+            timelineMoveStatus = Api.UserError(ex);
+            timelineMoveError = true;
+        }
+        finally { Render(); }
     }
 
     private void EnableDayDrop(Border element, DateTime day)
@@ -978,12 +1116,14 @@ internal sealed class MainWindow : Window
     private void EnableDrop(FrameworkElement element, DateTime day, bool keepTime,
         Action<Entry, DateTime> drawPreview, Action hidePreview)
     {
-        (Entry Original, Entry Draft, DateTime Slot)? Destination(DragEventArgs e)
+        (DraggedEntry Drag, Entry Draft, DateTime Slot)? Destination(DragEventArgs e)
         {
             if (e.Data.GetData(typeof(DraggedEntry)) is not DraggedEntry item) return null;
             var slot = keepTime ? day : Agenda.DropTime(day, e.GetPosition(element).Y, HourHeight);
-            return (item.Item, Agenda.Reschedule(item.Item, item.Day, slot, keepTime,
-                state.Preferences.TaskDurationMinutes), slot);
+            var draft = Agenda.Reschedule(item.Item, item.Day, slot, keepTime, state.Preferences.TaskDurationMinutes);
+            if (item.Group is not null && item.Item.Start is { } before && draft.Start is { } after)
+                draft = Agenda.ShiftScheduled(item.Item, after - before);
+            return (item, draft, slot);
         }
 
         element.AllowDrop = true;
@@ -1003,6 +1143,7 @@ internal sealed class MainWindow : Window
                 clearDropPreview = hidePreview;
             }
             drawPreview(destination.Draft, destination.Slot);
+            DrawGroupPreviews(destination.Drag, destination.Draft);
 
             if (!keepTime && timeScroll is { } viewer) ScrollDuringDrag(viewer, e.GetPosition(viewer).Y);
         }
@@ -1018,7 +1159,8 @@ internal sealed class MainWindow : Window
             ClearDropPreview();
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
-            Dispatcher.BeginInvoke(() => _ = state.MoveAsync(destination.Original, destination.Draft));
+            Dispatcher.BeginInvoke(() => _ = destination.Drag.Group is null
+                ? state.MoveAsync(destination.Drag.Item, destination.Draft) : MoveTimelineGroupAsync(destination.Drag, destination.Draft));
         };
     }
 
@@ -1189,6 +1331,7 @@ internal sealed class MainWindow : Window
             Background = Brush(day == DateTime.Today ? TodayTimeline :
                 day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? WeekendFill : Surface)
         };
+        timelineFields[day] = field;
         void Place(FrameworkElement element, double start, double inset, double leftFraction = 0, double widthFraction = 1)
         {
             void Adjust()
@@ -1417,6 +1560,14 @@ internal sealed class MainWindow : Window
         var detail = Button(title, () => OpenItem(item, day, this), "#00FFFFFF", color,
             ItemDetails(item, day, source), bodyHeight, new Thickness(0), titleSize);
         detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        if (state.CanEdit(item) && !state.IsPending(item))
+            detail.ToolTip += "\n" + Translate("TimelineSelectHint");
+        if (timelineSelection.Contains(SelectionKey(item)))
+        {
+            detail.BorderBrush = Brush(Accent);
+            detail.BorderThickness = new(2);
+            AutomationProperties.SetItemStatus(detail, Translate("Selected"));
+        }
         if (bodyHeight >= TimelineFont(29))
         {
             var information = Stack(Text(item.Title, TimelineFont(12), color, true), Text(meta, TimelineFont(10), Muted));
@@ -1439,8 +1590,8 @@ internal sealed class MainWindow : Window
             EnableTaskResize(grip, card, field, item, day, preview);
         }
         content.Children.Add(grid);
-        EnableDrag(detail, card, item, day);
-        if (!item.Completed) entryActions.Attach(card, item);
+        EnableDrag(detail, card, item, day, selectable: true);
+        entryActions.Attach(card, item);
         return card;
     }
 
@@ -1593,7 +1744,7 @@ internal sealed class MainWindow : Window
         box.Margin = new(3, 2, 3, 1);
         if (selection is not null) open.IsEnabled = selection.IsEnabled;
         else if (owner is null) EnableDrag(open, box, item, day);
-        if (!item.Completed && owner is null) entryActions.Attach(box, item);
+        (owner is null ? entryActions : new EntryActions(owner, state)).Attach(box, item);
         return box;
     }
 

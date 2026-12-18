@@ -1171,4 +1171,64 @@ Přetažením úkol naplánujete</value>
   <data name="RemoveCompletionHistoryFailed" xml:space="preserve">
     <value>Úkol je opět aktivní. Místní historii se nepodařilo aktualizovat.</value>
   </data>
+  <data name="ResizePlanningPanel" xml:space="preserve">
+    <value>Změnit šířku panelu plánování</value>
+  </data>
+  <data name="TaskLabelsField" xml:space="preserve">
+    <value>Štítky (oddělené čárkou)</value>
+  </data>
+  <data name="RepeatRule" xml:space="preserve">
+    <value>Opakování</value>
+  </data>
+  <data name="RepeatRuleHint" xml:space="preserve">
+    <value>Anglické pravidlo Todoistu, např. every day nebo every Monday. Prázdné pole znamená jednorázový úkol.</value>
+  </data>
+  <data name="SectionsUnavailable" xml:space="preserve">
+    <value>Sekce se nepodařilo načíst. Znovu otevřete editor a zkuste to později.</value>
+  </data>
+  <data name="PartialTaskEdit" xml:space="preserve">
+    <value>Uložila se jen část změn. Otevřete aktualizovaný úkol znovu.</value>
+  </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>Duplikovat úkol</value>
+  </data>
+  <data name="DuplicateEvent" xml:space="preserve">
+    <value>Duplikovat událost</value>
+  </data>
+  <data name="TimelineSelectionCount" xml:space="preserve">
+    <value>Vybráno {0} položek (Esc zruší výběr)</value>
+  </data>
+  <data name="TimelineSelectHint" xml:space="preserve">
+    <value>Ctrl + kliknutí přidá položku do hromadného výběru.</value>
+  </data>
+  <data name="MovingSelectedEntries" xml:space="preserve">
+    <value>Přesouvám vybrané položky…</value>
+  </data>
+  <data name="BatchEntriesMoved" xml:space="preserve">
+    <value>Přesunuto {0} položek.</value>
+  </data>
+  <data name="BatchEntriesPartial" xml:space="preserve">
+    <value>Přesunuto {0} z {1} položek. {2}</value>
+  </data>
+  <data name="AccountsChangedDuringMove" xml:space="preserve">
+    <value>Účet se během přesunu změnil.</value>
+  </data>
+  <data name="WorkloadHistoryIncomplete" xml:space="preserve">
+    <value>Přehled dokončených úkolů nemusí být úplný.</value>
+  </data>
+  <data name="ProjectWorkload" xml:space="preserve">
+    <value>Vytížení projektů</value>
+  </data>
+  <data name="ProjectWorkloadExplanation" xml:space="preserve">
+    <value>Součet naplánovaných časových bloků viditelných projektů, včetně dokončených úkolů. Překrývající se úkoly se sčítají.</value>
+  </data>
+  <data name="TotalPlannedTime" xml:space="preserve">
+    <value>Celkový naplánovaný čas</value>
+  </data>
+  <data name="NoProjectHours" xml:space="preserve">
+    <value>V tomto období nejsou naplánované žádné časové bloky.</value>
+  </data>
+  <data name="SubtaskSectionHint" xml:space="preserve">
+    <value>Změnou sekce se podúkol přesune mezi samostatné úkoly.</value>
+  </data>
 </root>

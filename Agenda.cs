@@ -17,6 +17,7 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
 
 internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects, List<TodoistSection>? Sections = null);
 internal sealed record TodoistSection(string Id, string ProjectId, string Name);
+internal sealed record ProjectWorkload(string? ProjectId, string Name, TimeSpan Duration);
 internal readonly record struct TimelineSlot(DateTime Start, DateTime? End = null);
 internal sealed record WorkBlock(Guid Id, string TaskId, DateTime Start, DateTime End)
 {
@@ -45,7 +46,7 @@ internal sealed record Entry(
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
     DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false,
-    Guid? BlockId = null, DateTimeOffset? CreatedAt = null)
+    Guid? BlockId = null, DateTimeOffset? CreatedAt = null, string? RecurrenceRule = null, string? RecurrenceLanguage = null)
 {
     public bool IsTask => Priority > 0;
     public DateTime? CalendarEventEnd => !IsTask && Start is { } start
@@ -123,6 +124,22 @@ internal static class Agenda
         var start = item.Start!.Value;
         if (item.End is { } end && end > start) return end;
         return start.AddMinutes(Math.Min(30, (start.Date.AddDays(1) - start).TotalMinutes));
+    }
+
+    public static Entry ShiftScheduled(Entry entry, TimeSpan shift) =>
+        entry with { Start = entry.Start + shift, End = entry.End + shift };
+
+    public static IReadOnlyList<ProjectWorkload> ProjectHours(DayRange range, IEnumerable<Entry> entries)
+    {
+        return entries.Where(item => item.IsTask && !item.AllDay && item.Start is not null)
+            .Select(item => (Item: item, Start: item.Start!.Value > range.Start ? item.Start.Value : range.Start,
+                End: TimelineEnd(item) < range.End ? TimelineEnd(item) : range.End))
+            .Where(item => item.End > item.Start)
+            .GroupBy(item => (item.Item.GroupId, item.Item.Source))
+            .Select(group => new ProjectWorkload(group.Key.GroupId, group.Key.Source,
+                TimeSpan.FromTicks(group.Sum(item => (item.End - item.Start).Ticks))))
+            .OrderByDescending(item => item.Duration).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
     }
 
     public static bool CanResizeTaskOn(Entry item, DateTime day)
