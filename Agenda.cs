@@ -17,6 +17,7 @@ internal sealed record AgendaGroup(string Id, string Name, bool Visible = true, 
 
 internal sealed record TodoistSnapshot(List<Entry> Tasks, List<AgendaGroup> Projects, List<TodoistSection>? Sections = null);
 internal sealed record TodoistSection(string Id, string ProjectId, string Name);
+internal sealed record TodoistLabel(string Name, string? Color = null);
 internal sealed record ProjectWorkload(string? ProjectId, string Name, TimeSpan Duration);
 internal readonly record struct TimelineSlot(DateTime Start, DateTime? End = null);
 internal sealed record WorkBlock(Guid Id, string TaskId, DateTime Start, DateTime End)
@@ -87,6 +88,9 @@ internal static class Agenda
     public static IReadOnlyList<TodoistSection> DemoSections =>
         [new("atlas-plan", CzechText("DemoAtlasProject"), Translate("DemoPlanningSection")),
          new("atlas-realizace", CzechText("DemoAtlasProject"), Translate("DemoImplementationSection"))];
+    public static IReadOnlyList<TodoistLabel> DemoLabels =>
+        [new(Translate("DemoTeamLabel"), "#4180FF"), new(Translate("DemoMaterialsLabel"), "#C77100"),
+         new(Translate("DemoMeetingLabel"), "#692EC2"), new(Translate("DemoPreparationLabel"), "#42A393")];
 
     public static DateTime DropTime(DateTime day, double position, double hourHeight)
     {

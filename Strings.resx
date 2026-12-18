@@ -1291,4 +1291,40 @@ Přetažením úkol naplánujete</value>
   <data name="SectionNoLongerAvailable" xml:space="preserve">
     <value>Vybraná sekce už není dostupná. Vyberte jinou sekci nebo ponechte Bez sekce.</value>
   </data>
+  <data name="TaskLabelsPicker" xml:space="preserve">
+    <value>Štítky</value>
+  </data>
+  <data name="ChooseTaskLabels" xml:space="preserve">
+    <value>Vybrat štítky</value>
+  </data>
+  <data name="FindTaskLabel" xml:space="preserve">
+    <value>Hledat nebo přidat štítek</value>
+  </data>
+  <data name="RetryLabels" xml:space="preserve">
+    <value>Znovu načíst štítky</value>
+  </data>
+  <data name="UseNewLabel" xml:space="preserve">
+    <value>Přidat nový štítek</value>
+  </data>
+  <data name="UseNewLabelNamed" xml:space="preserve">
+    <value>Přidat štítek „{0}“</value>
+  </data>
+  <data name="FinishLabelSelection" xml:space="preserve">
+    <value>Hotovo</value>
+  </data>
+  <data name="NoTaskLabels" xml:space="preserve">
+    <value>Bez štítků</value>
+  </data>
+  <data name="NoMatchingLabels" xml:space="preserve">
+    <value>Žádné odpovídající štítky</value>
+  </data>
+  <data name="LoadLabelsFailed" xml:space="preserve">
+    <value>Některé štítky se nepodařilo načíst.</value>
+  </data>
+  <data name="LoadingLabels" xml:space="preserve">
+    <value>Načítám štítky…</value>
+  </data>
+  <data name="NoSavedTaskLabels" xml:space="preserve">
+    <value>Zatím nemáte žádné štítky.</value>
+  </data>
 </root>

@@ -99,7 +99,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
     public const string DefaultProjectColor = "#808080";
     private readonly HttpClient client = http ?? Api.Http;
 
-    private static string ProjectColor(string? name) => name switch
+    private static string ColorHex(string? name) => name switch
     {
         "berry_red" => "#B8255F",
         "red" => "#DC4C3E",
@@ -147,7 +147,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         {
             if (item.Field("id") is { } id && item.Field("name") is { } name)
                 projects[id] = new(id, name, Writable: !item.Flag("is_archived"),
-                    Color: ProjectColor(item.Field("color")), Primary: item.Flag("inbox"));
+                    Color: ColorHex(item.Field("color")), Primary: item.Flag("inbox"));
         }, cancel);
 
         Dictionary<string, Entry> tasks = [];
@@ -341,6 +341,28 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         return sections.Values.ToList();
     }
 
+    public async Task<List<TodoistLabel>> PersonalLabelsAsync(CancellationToken cancel)
+    {
+        var labels = new List<TodoistLabel>();
+        await ForEachAsync("labels", item =>
+        {
+            if (!item.Flag("is_deleted") && item.Field("name") is { Length: > 0 } name)
+                labels.Add(new(name, ColorHex(item.Field("color"))));
+        }, cancel);
+        return labels;
+    }
+
+    public async Task<List<TodoistLabel>> SharedLabelsAsync(CancellationToken cancel)
+    {
+        var labels = new List<TodoistLabel>();
+        await ForEachAsync("labels/shared", item =>
+        {
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } name)
+                labels.Add(new(name));
+        }, cancel, new() { ["omit_personal"] = "true" });
+        return labels;
+    }
+
     public async Task<string> SaveAsync(Entry draft, Entry? original, CancellationToken cancel)
     {
         Dictionary<string, object?> args = [];
@@ -357,6 +379,7 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         {
             args["project_id"] = draft.GroupId;
             if (draft.SectionId is not null) args["section_id"] = draft.SectionId;
+            if (draft.Start is not null && !draft.AllDay) args["auto_reminder"] = true;
         }
         else
         {

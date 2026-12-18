@@ -32,7 +32,7 @@ internal sealed class EntryEditor : Window
     private readonly ComboBox group;
     private readonly ComboBox priority;
     private readonly TaskSectionPicker? section;
-    private readonly TextBox labels;
+    private readonly TaskLabelPicker? labels;
     private readonly DatePicker deadline;
     private readonly TextBox recurrence;
     private bool invalidDeadline;
@@ -105,7 +105,7 @@ internal sealed class EntryEditor : Window
         };
         priority.ItemTemplate = ChoiceTemplate();
         section = task ? new TaskSectionPicker(state, group, source, preserveOriginal: original is not null) : null;
-        labels = Input(string.Join(", ", source?.Labels ?? []));
+        labels = task ? new TaskLabelPicker(state, source?.Labels) : null;
         deadline = DateInput(start);
         deadline.SelectedDate = source?.Deadline;
         deadline.DateValidationError += (_, e) => { invalidDeadline = true; e.ThrowException = false; };
@@ -117,7 +117,7 @@ internal sealed class EntryEditor : Window
         {
             inputs.Children.Add(section!);
             if (original?.ParentId is not null) inputs.Children.Add(Wrap(Translate("SubtaskSectionHint"), 11, Muted));
-            inputs.Children.Add(Field(Translate("TaskLabelsField"), labels));
+            inputs.Children.Add(labels!);
         }
         if (original?.Recurring == true)
         {
@@ -247,8 +247,7 @@ internal sealed class EntryEditor : Window
             Color = task ? null : target.Color ?? draft.Color,
             SectionId = task ? selectedSection : null,
             ParentId = task && selectedSection == original?.SectionId ? original?.ParentId : null,
-            Labels = task ? labels.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Distinct(StringComparer.Ordinal).ToArray() : null,
+            Labels = labels?.SelectedLabels,
             Deadline = task ? deadline.SelectedDate?.Date : null,
             Recurring = task ? repeat.Length > 0 || original is { Recurring: true, RecurrenceRule: null } : draft.Recurring,
             RecurrenceRule = repeat.Length > 0 ? repeat : null,

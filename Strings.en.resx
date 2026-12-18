@@ -1291,4 +1291,40 @@ Drag to schedule this task</value>
   <data name="SectionNoLongerAvailable" xml:space="preserve">
     <value>The selected section is no longer available. Choose another section or leave No section selected.</value>
   </data>
+  <data name="TaskLabelsPicker" xml:space="preserve">
+    <value>Labels</value>
+  </data>
+  <data name="ChooseTaskLabels" xml:space="preserve">
+    <value>Choose labels</value>
+  </data>
+  <data name="FindTaskLabel" xml:space="preserve">
+    <value>Find or add a label</value>
+  </data>
+  <data name="RetryLabels" xml:space="preserve">
+    <value>Reload labels</value>
+  </data>
+  <data name="UseNewLabel" xml:space="preserve">
+    <value>Add a new label</value>
+  </data>
+  <data name="UseNewLabelNamed" xml:space="preserve">
+    <value>Add label “{0}”</value>
+  </data>
+  <data name="FinishLabelSelection" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="NoTaskLabels" xml:space="preserve">
+    <value>No labels</value>
+  </data>
+  <data name="NoMatchingLabels" xml:space="preserve">
+    <value>No matching labels</value>
+  </data>
+  <data name="LoadLabelsFailed" xml:space="preserve">
+    <value>Some labels could not be loaded.</value>
+  </data>
+  <data name="LoadingLabels" xml:space="preserve">
+    <value>Loading labels…</value>
+  </data>
+  <data name="NoSavedTaskLabels" xml:space="preserve">
+    <value>You have no saved labels yet.</value>
+  </data>
 </root>

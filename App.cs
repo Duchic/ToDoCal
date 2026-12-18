@@ -146,6 +146,8 @@ internal sealed class AppState
     private List<AgendaGroup> calendars = [];
     private List<AgendaGroup> projects = [];
     private Dictionary<string, TodoistSection> taskSections = [];
+    private List<TodoistLabel> personalLabels = [];
+    private List<TodoistLabel> sharedLabels = [];
     private readonly HashSet<string> demoCompleted = [];
     private readonly Dictionary<string, Entry> demoEdits = [];
     private readonly HashSet<string> pending = [];
@@ -323,6 +325,8 @@ internal sealed class AppState
         tasks = initial?.Tasks ?? [];
         projects = initial?.Projects ?? [];
         taskSections = initial?.Sections?.ToDictionary(section => section.Id) ?? [];
+        personalLabels = [];
+        sharedLabels = [];
         TodoistError = null;
         SetDemo(!HasGoogle && !HasTodoist);
     }
@@ -706,6 +710,40 @@ internal sealed class AppState
         if (source != todoist || demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
         taskSections = sections.ToDictionary(section => section.Id);
         return sections;
+    }
+
+    public IReadOnlyList<TodoistLabel> CachedTaskLabels
+    {
+        get
+        {
+            var defined = demo ? Agenda.DemoLabels : personalLabels.Concat(sharedLabels);
+            var assigned = (demo ? demoEdits.Values.AsEnumerable() : tasks)
+                .Where(item => item.IsTask).SelectMany(item => item.Labels ?? []).Select(name => new TodoistLabel(name));
+            return defined.Concat(assigned).DistinctBy(label => label.Name, StringComparer.Ordinal).ToArray();
+        }
+    }
+
+    public async Task<(IReadOnlyList<TodoistLabel> Labels, string? Warning)> TaskLabelsAsync(CancellationToken cancel)
+    {
+        if (demo) return (CachedTaskLabels, null);
+        var source = todoist ?? throw new InvalidOperationException(Translate("ConnectTodoistInSettings"));
+        var personal = Read(() => source.PersonalLabelsAsync(cancel));
+        var shared = Read(() => source.SharedLabelsAsync(cancel));
+        await Task.WhenAll(personal, shared);
+        cancel.ThrowIfCancellationRequested();
+        if (source != todoist || demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
+        var personalResult = await personal;
+        var sharedResult = await shared;
+        if (personalResult.Labels is { } own) personalLabels = own;
+        if (sharedResult.Labels is { } collaborative) sharedLabels = collaborative;
+        var warnings = new[] { personalResult.Error, sharedResult.Error }.OfType<string>().Distinct().ToArray();
+        return (CachedTaskLabels, warnings.Length == 0 ? null : string.Join(" · ", warnings));
+
+        async Task<(List<TodoistLabel>? Labels, string? Error)> Read(Func<Task<List<TodoistLabel>>> fetch)
+        {
+            try { return (await fetch(), null); }
+            catch (Exception ex) when (!cancel.IsCancellationRequested) { return (null, Api.UserError(ex)); }
+        }
     }
 
     public Task<string?> SaveAsync(Entry draft, Entry? original) => SaveEntryAsync(draft, original, inBatch: false);
