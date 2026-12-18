@@ -1282,4 +1282,13 @@ Drag to schedule this task</value>
   <data name="CompletionStatisticsIncomplete" xml:space="preserve">
     <value>Completion history may be incomplete.</value>
   </data>
+  <data name="RetrySections" xml:space="preserve">
+    <value>Reload sections</value>
+  </data>
+  <data name="ProjectHasNoSections" xml:space="preserve">
+    <value>This project has no sections.</value>
+  </data>
+  <data name="SectionNoLongerAvailable" xml:space="preserve">
+    <value>The selected section is no longer available. Choose another section or leave No section selected.</value>
+  </data>
 </root>

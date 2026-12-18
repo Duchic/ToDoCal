@@ -695,11 +695,14 @@ internal sealed class AppState
         return section is not null && section.ProjectId == item.GroupId ? $"{item.Source} › {section.Name}" : item.Source;
     }
 
+    public IReadOnlyList<TodoistSection> CachedTaskSections => demo ? Agenda.DemoSections : taskSections.Values.ToArray();
+
     public async Task<IReadOnlyList<TodoistSection>> TaskSectionsAsync(CancellationToken cancel)
     {
         if (demo) return Agenda.DemoSections;
         var source = todoist ?? throw new InvalidOperationException(Translate("ConnectTodoistInSettings"));
         var sections = await source.SectionsAsync(cancel);
+        cancel.ThrowIfCancellationRequested();
         if (source != todoist || demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
         taskSections = sections.ToDictionary(section => section.Id);
         return sections;

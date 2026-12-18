@@ -342,6 +342,7 @@ internal sealed class TrayWindow : Window
         fields.Margin = new(0, 8, 0, 0);
         Put(fields, Stack(QuickLabel(Translate("TodoistProject")), project), 0);
         Put(fields, Stack(QuickLabel(Translate("OptionalDateLabel")), due), 2);
+        var section = new TaskSectionPicker(state, project, dark: true);
         var save = Button(Translate("AddTaskButton"), () => _ = SaveAsync(), AccentFill, OnAccent, height: 30);
         save.IsDefault = true;
         var cancel = Button(Translate("Cancel"), CancelQuickAdd, Dark, LightText, height: 30);
@@ -353,7 +354,7 @@ internal sealed class TrayWindow : Window
         buttons.Margin = new(0, 9, 0, 0);
         Put(buttons, Row(save, cancel), 0);
         Put(buttons, useDay, 1);
-        var form = Box(Stack(QuickLabel(Translate("TaskName")), title, fields, buttons), DarkPanel, 8, new(9), DarkLine);
+        var form = Box(Stack(QuickLabel(Translate("TaskName")), title, fields, section, buttons), DarkPanel, 8, new(9), DarkLine);
         form.Margin = new(0, 0, 0, 8);
         form.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -394,7 +395,7 @@ internal sealed class TrayWindow : Window
             currentForm.IsEnabled = false;
             SetQuickStatus(Translate("SavingTask"));
             var problem = await state.SaveAsync(new(id, title.Text.Trim(), target.Name, start, null,
-                AllDay: start is not null, Priority: 1, GroupId: target.Id), null);
+                AllDay: start is not null, Priority: 1, GroupId: target.Id, SectionId: section.SelectedSectionId), null);
             if (composer.Content != currentForm) return;
             if (problem is not null)
             {

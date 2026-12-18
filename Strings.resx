@@ -1282,4 +1282,13 @@ Přetažením úkol naplánujete</value>
   <data name="CompletionStatisticsIncomplete" xml:space="preserve">
     <value>Historie dokončení může být neúplná.</value>
   </data>
+  <data name="RetrySections" xml:space="preserve">
+    <value>Znovu načíst sekce</value>
+  </data>
+  <data name="ProjectHasNoSections" xml:space="preserve">
+    <value>Tento projekt nemá žádné sekce.</value>
+  </data>
+  <data name="SectionNoLongerAvailable" xml:space="preserve">
+    <value>Vybraná sekce už není dostupná. Vyberte jinou sekci nebo ponechte Bez sekce.</value>
+  </data>
 </root>

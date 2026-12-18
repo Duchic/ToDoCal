@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -32,7 +31,7 @@ internal sealed class EntryEditor : Window
     private readonly CheckBox noDate;
     private readonly ComboBox group;
     private readonly ComboBox priority;
-    private readonly ComboBox section;
+    private readonly TaskSectionPicker? section;
     private readonly TextBox labels;
     private readonly DatePicker deadline;
     private readonly TextBox recurrence;
@@ -105,7 +104,7 @@ internal sealed class EntryEditor : Window
             Foreground = Brush(Ink), Background = Brush(Surface), BorderBrush = Brush(Line)
         };
         priority.ItemTemplate = ChoiceTemplate();
-        section = new ComboBox { MinHeight = 32, FontSize = 14, IsEnabled = false };
+        section = task ? new TaskSectionPicker(state, group, source, preserveOriginal: original is not null) : null;
         labels = Input(string.Join(", ", source?.Labels ?? []));
         deadline = DateInput(start);
         deadline.SelectedDate = source?.Deadline;
@@ -116,7 +115,7 @@ internal sealed class EntryEditor : Window
         inputs = Stack(Field(Translate("Name"), title), Field(task ? Translate("TodoistProject") : Translate("GoogleCalendarField"), group));
         if (task)
         {
-            inputs.Children.Add(Field(Translate("Section"), section));
+            inputs.Children.Add(section!);
             if (original?.ParentId is not null) inputs.Children.Add(Wrap(Translate("SubtaskSectionHint"), 11, Muted));
             inputs.Children.Add(Field(Translate("TaskLabelsField"), labels));
         }
@@ -140,7 +139,7 @@ internal sealed class EntryEditor : Window
             inputs.Children.Add(Pair(Field(Translate("Priority"), priority), durationField));
             inputs.Children.Add(Pair(Field(Translate("Deadline"), deadline), Field(Translate("RepeatRule"), recurrence)));
             inputs.Children.Add(Wrap(Translate("RepeatRuleHint"), 11, Muted));
-            LoadSections(source);
+            recurrence.TextChanged += (_, _) => noDate.IsEnabled = string.IsNullOrWhiteSpace(recurrence.Text);
         }
         else
         {
@@ -191,52 +190,6 @@ internal sealed class EntryEditor : Window
         }
     }
 
-    private void LoadSections(Entry? source)
-    {
-        IReadOnlyList<TodoistSection> available = [];
-        // The lifetime starts when the dialog is shown; the request is cancelled when it closes.
-        var request = new CancellationTokenSource();
-        var selectedProject = source?.GroupId;
-        var selectedSection = source?.SectionId;
-
-        void Populate()
-        {
-            section.Items.Clear();
-            section.Items.Add(new ComboBoxItem { Content = Translate("NoSection") });
-            section.SelectedIndex = 0;
-            if (group.SelectedItem is not AgendaGroup target) return;
-            var choices = available.Where(x => x.ProjectId == target.Id).ToList();
-            if (target.Id == selectedProject && selectedSection is { } id && choices.All(x => x.Id != id))
-                choices.Add(new(id, target.Id, Translate("CurrentSection")));
-            foreach (var choice in choices)
-            {
-                var row = new ComboBoxItem { Content = choice.Name, Tag = choice.Id };
-                section.Items.Add(row);
-                if (target.Id == selectedProject && choice.Id == selectedSection) section.SelectedItem = row;
-            }
-        }
-
-        Populate();
-        group.SelectionChanged += (_, _) => Populate();
-        Closed += (_, _) => { request.Cancel(); request.Dispose(); };
-        Loaded += async (_, _) =>
-        {
-            try { available = await state.TaskSectionsAsync(request.Token); }
-            catch (Exception) when (!request.IsCancellationRequested)
-            {
-                section.ToolTip = Translate("SectionsUnavailable");
-            }
-            catch (Exception) when (request.IsCancellationRequested) { return; }
-            if (request.IsCancellationRequested) return;
-            Populate();
-            section.IsEnabled = true;
-        };
-        recurrence.TextChanged += (_, _) =>
-        {
-            noDate.IsEnabled = string.IsNullOrWhiteSpace(recurrence.Text);
-        };
-    }
-
     private async void Save()
     {
         if (saving) return;
@@ -285,7 +238,7 @@ internal sealed class EntryEditor : Window
             }
         }
         var draft = original ?? new Entry(id, "", target.Name, null, null);
-        var selectedSection = task ? (section.SelectedItem as ComboBoxItem)?.Tag as string : null;
+        var selectedSection = section?.SelectedSectionId;
         return draft with
         {
             Title = title.Text.Trim(), Notes = notes.Text, Source = target.Name, GroupId = target.Id,
