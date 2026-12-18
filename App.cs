@@ -344,13 +344,15 @@ internal sealed class AppState
     public bool IsVisible(AgendaGroup group, bool task) =>
         Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(group.Id, task), group.Visible) ?? group.Visible;
 
-    private bool IsVisible(Entry item)
+    private bool IsVisible(Entry item) => IsVisible(item.GroupId, item.IsTask);
+
+    private bool IsVisible(string? id, bool task)
     {
-        var groups = item.IsTask ? Projects : Calendars;
-        if (item.GroupId is not { } id) return true;
+        if (id is null) return true;
+        var groups = task ? Projects : Calendars;
         var group = groups.FirstOrDefault(x => x.Id == id);
-        return group is not null ? IsVisible(group, item.IsTask)
-            : Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(id, item.IsTask), true) ?? true;
+        return group is not null ? IsVisible(group, task)
+            : Preferences.VisibleGroups?.GetValueOrDefault(GroupKey(id, task), true) ?? true;
     }
 
     private string GroupModePrefix => demo ? "demo/" : "live/";
@@ -510,6 +512,41 @@ internal sealed class AppState
         var cards = CalendarItems(range, []).Concat(CompletedTasks(range, includeHidden: true, archive: archived)
             .SelectMany(item => ScheduledCards(item, range)));
         return (Agenda.ProjectHours(range, cards), warning);
+    }
+
+    public async Task<TodoistStatistics> LoadTodoistStatisticsAsync(DayRange range, CancellationToken cancel)
+    {
+        var source = todoist;
+        var useDemo = demo;
+        var today = DateTime.Today;
+        var workloadTask = LoadProjectHoursAsync(range, cancel);
+        var archiveTask = ReadHistory<Entry>(() => source!.LoadCompletedByCompletionDateAsync(range, projects, cancel));
+        var activityTask = ReadHistory<TaskActivity>(() => source!.LoadCompletionActivityAsync(range, cancel));
+        await Task.WhenAll(workloadTask, archiveTask, activityTask);
+        cancel.ThrowIfCancellationRequested();
+        if (source != todoist || useDemo != demo) throw new InvalidOperationException(Translate("TodoistConnectionChanged"));
+
+        var workload = await workloadTask;
+        var archive = await archiveTask;
+        var activity = await activityTask;
+        var active = demo ? OpenEntries(new(today.AddDays(-7), 15), []).Where(item => item.IsTask).ToArray() : tasks.ToArray();
+        var local = demo ? demoEdits.Values.Where(item => demoCompleted.Contains(item.Id)) :
+            completionHistory.Entries.Concat(remoteCompleted);
+        var history = archive.Values.Concat(local);
+        var warnings = new[] { workload.Warning, archive.Warning, activity.Warning, TodoistError,
+            !demo && source is null ? Translate("ConnectTodoistInSettings") : null }.OfType<string>().Distinct().ToArray();
+        return TodoistStatisticsCalculator.Calculate(range, today, active, history, activity.Values, workload.Projects,
+            Projects, id => IsVisible(id, true), warnings.Length == 0 ? null : string.Join("\n", warnings));
+
+        async Task<(List<T> Values, string? Warning)> ReadHistory<T>(Func<Task<List<T>>> load)
+        {
+            if (source is null || useDemo) return ([], null);
+            try { return (await load(), null); }
+            catch (Exception ex) when (!cancel.IsCancellationRequested)
+            {
+                return ([], Translate("CompletionStatisticsIncomplete") + " " + Api.UserError(ex));
+            }
+        }
     }
 
     public IEnumerable<Entry> Subtasks(Entry parent, IEnumerable<Entry> archived)
@@ -907,6 +944,8 @@ internal sealed class AppState
             if (demo)
             {
                 demoCompleted.Add(item.Id);
+                item = item with { CompletedAt = DateTimeOffset.UtcNow };
+                demoEdits[item.Id] = item;
                 LastCompletedTask = item with { Completed = true };
             }
             else if (current is not null)
@@ -916,6 +955,8 @@ internal sealed class AppState
                 taskRequest?.Cancel();
                 completedRequest?.Cancel();
                 recurringCompletions.Remove(item.Id);
+                var completedAt = DateTimeOffset.UtcNow;
+                item = item with { CompletedAt = completedAt };
                 LastCompletedTask = item with { Completed = true };
                 HashSet<string> closed = [item.Id];
                 if (!item.Recurring)
@@ -932,8 +973,7 @@ internal sealed class AppState
                 var newlyCompleted = tasks.Where(task => task.Id != item.Id && closed.Contains(task.Id)).Prepend(item).ToArray();
                 remoteCompleted.RemoveAll(task => closed.Contains(task.Id) && !task.Recurring);
                 tasks.RemoveAll(x => closed.Contains(x.Id));
-                try { completionHistory.Add(newlyCompleted.Where(task => task.ParentId is not null || task.Start is not null ||
-                    task.Deadline is not null || WorkBlocksFor(task).Count > 0)); }
+                try { completionHistory.Add(newlyCompleted.Select(task => task with { CompletedAt = completedAt })); }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 {
                     ActionError = Translate("SaveCompletionHistoryFailed");
@@ -964,7 +1004,11 @@ internal sealed class AppState
         Changed?.Invoke();
         try
         {
-            if (demo) demoCompleted.Remove(item.Id);
+            if (demo)
+            {
+                demoCompleted.Remove(item.Id);
+                if (demoEdits.TryGetValue(item.Id, out var savedDemo)) demoEdits[item.Id] = savedDemo with { CompletedAt = null };
+            }
             else if (current is not null)
             {
                 var original = remoteCompleted.Concat(completionHistory.Entries)
@@ -982,7 +1026,7 @@ internal sealed class AppState
                 recurringCompletions.Remove(item.Id);
                 remoteCompleted.RemoveAll(task => CompletionHistory.Key(task) == key);
                 tasks.RemoveAll(task => task.Id == item.Id);
-                tasks.Add(original with { Completed = false, BlockId = null, Version = null });
+                tasks.Add(original with { Completed = false, BlockId = null, Version = null, CompletedAt = null });
                 await ReloadTasksAsync();
                 if (current != todoist || demo) return;
                 try { completionHistory.Remove(tasks.Prepend(original)); }

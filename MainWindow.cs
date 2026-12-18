@@ -651,7 +651,7 @@ internal sealed class MainWindow : Window
             AutomationProperties.SetItemStatus(drawerButton, planningOpen ? Translate("PanelOpen") : Translate("PanelClosed"));
             Put(grid, drawerButton, 2);
         }
-        var statistics = Button(Translate("ProjectWorkload"), () =>
+        var statistics = Button(Translate("TodoistStatistics"), () =>
             new ProjectHoursWindow(this, state, focusDate, view).ShowDialog(), Surface, Accent, height: 28, stroke: Line);
         statistics.Margin = new(7, 0, 0, 0);
         Put(grid, statistics, 3);

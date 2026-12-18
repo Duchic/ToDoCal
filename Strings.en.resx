@@ -1231,4 +1231,55 @@ Drag to schedule this task</value>
   <data name="SubtaskSectionHint" xml:space="preserve">
     <value>Changing the section makes this subtask a standalone task.</value>
   </data>
+  <data name="TodoistStatistics" xml:space="preserve">
+    <value>Todoist statistics</value>
+  </data>
+  <data name="StatisticsScope" xml:space="preserve">
+    <value>Visible projects, including subtasks. Active counts reflect today; completions and planned time cover the selected period.</value>
+  </data>
+  <data name="StatisticsCompleted" xml:space="preserve">
+    <value>Completions in period</value>
+  </data>
+  <data name="StatisticsCompletedShort" xml:space="preserve">
+    <value>Completed in period</value>
+  </data>
+  <data name="StatisticsActive" xml:space="preserve">
+    <value>Active now</value>
+  </data>
+  <data name="StatisticsOverdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="StatisticsUnscheduled" xml:space="preserve">
+    <value>Unscheduled</value>
+  </data>
+  <data name="StatisticsDueToday" xml:space="preserve">
+    <value>Scheduled today</value>
+  </data>
+  <data name="StatisticsOverdueDeadlines" xml:space="preserve">
+    <value>Missed deadlines</value>
+  </data>
+  <data name="StatisticsScheduledPeriod" xml:space="preserve">
+    <value>Active and dated in period</value>
+  </data>
+  <data name="CompletionTrend" xml:space="preserve">
+    <value>Daily completion trend</value>
+  </data>
+  <data name="StatisticsHistoryNote" xml:space="preserve">
+    <value>Each recurring occurrence is counted separately on its completion date. Available activity history depends on your Todoist plan (typically 7 days on Free).</value>
+  </data>
+  <data name="StatisticsByProject" xml:space="preserve">
+    <value>By project</value>
+  </data>
+  <data name="StatisticsPriorityTitle" xml:space="preserve">
+    <value>Active task priorities</value>
+  </data>
+  <data name="NoStatisticsProjects" xml:space="preserve">
+    <value>No tasks or scheduled blocks in the visible projects.</value>
+  </data>
+  <data name="UnknownTodoistProject" xml:space="preserve">
+    <value>Unknown or archived project</value>
+  </data>
+  <data name="CompletionStatisticsIncomplete" xml:space="preserve">
+    <value>Completion history may be incomplete.</value>
+  </data>
 </root>

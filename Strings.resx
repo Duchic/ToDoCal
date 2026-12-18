@@ -1231,4 +1231,55 @@ Přetažením úkol naplánujete</value>
   <data name="SubtaskSectionHint" xml:space="preserve">
     <value>Změnou sekce se podúkol přesune mezi samostatné úkoly.</value>
   </data>
+  <data name="TodoistStatistics" xml:space="preserve">
+    <value>Statistiky Todoist</value>
+  </data>
+  <data name="StatisticsScope" xml:space="preserve">
+    <value>Viditelné projekty včetně podúkolů. Aktivní počty jsou aktuální, dokončení a naplánované hodiny se vztahují k vybranému období.</value>
+  </data>
+  <data name="StatisticsCompleted" xml:space="preserve">
+    <value>Dokončení v období</value>
+  </data>
+  <data name="StatisticsCompletedShort" xml:space="preserve">
+    <value>Dokončeno v období</value>
+  </data>
+  <data name="StatisticsActive" xml:space="preserve">
+    <value>Aktivní nyní</value>
+  </data>
+  <data name="StatisticsOverdue" xml:space="preserve">
+    <value>Po termínu</value>
+  </data>
+  <data name="StatisticsUnscheduled" xml:space="preserve">
+    <value>Bez data</value>
+  </data>
+  <data name="StatisticsDueToday" xml:space="preserve">
+    <value>Naplánováno dnes</value>
+  </data>
+  <data name="StatisticsOverdueDeadlines" xml:space="preserve">
+    <value>Po termínu dokončení</value>
+  </data>
+  <data name="StatisticsScheduledPeriod" xml:space="preserve">
+    <value>Aktivní s datem v období</value>
+  </data>
+  <data name="CompletionTrend" xml:space="preserve">
+    <value>Dokončování podle dní</value>
+  </data>
+  <data name="StatisticsHistoryNote" xml:space="preserve">
+    <value>Každý opakovaný výskyt se počítá samostatně podle data splnění. Dostupná historie aktivit závisí na tarifu Todoistu (u bezplatného obvykle 7 dní).</value>
+  </data>
+  <data name="StatisticsByProject" xml:space="preserve">
+    <value>Přehled podle projektů</value>
+  </data>
+  <data name="StatisticsPriorityTitle" xml:space="preserve">
+    <value>Priority aktivních úkolů</value>
+  </data>
+  <data name="NoStatisticsProjects" xml:space="preserve">
+    <value>Ve viditelných projektech nejsou žádné úkoly ani naplánované bloky.</value>
+  </data>
+  <data name="UnknownTodoistProject" xml:space="preserve">
+    <value>Neznámý nebo archivovaný projekt</value>
+  </data>
+  <data name="CompletionStatisticsIncomplete" xml:space="preserve">
+    <value>Historie dokončení může být neúplná.</value>
+  </data>
 </root>

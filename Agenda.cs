@@ -46,7 +46,8 @@ internal sealed record Entry(
     string? GroupId = null, string? RemoteId = null, string? Version = null,
     bool Editable = true, bool Recurring = false, TimeSpan? DurationWithoutTime = null,
     DateTime? Deadline = null, string? SectionId = null, IReadOnlyList<string>? Labels = null, bool Completed = false,
-    Guid? BlockId = null, DateTimeOffset? CreatedAt = null, string? RecurrenceRule = null, string? RecurrenceLanguage = null)
+    Guid? BlockId = null, DateTimeOffset? CreatedAt = null, string? RecurrenceRule = null, string? RecurrenceLanguage = null,
+    DateTimeOffset? CompletedAt = null)
 {
     public bool IsTask => Priority > 0;
     public DateTime? CalendarEventEnd => !IsTask && Start is { } start

@@ -124,7 +124,8 @@ internal sealed class Todoist(string token, HttpClient? http = null)
     };
 
     private async Task ForEachAsync(string resource, Action<JsonElement> consume, CancellationToken cancel,
-        Dictionary<string, string>? filters = null, string collection = "results")
+        Dictionary<string, string>? filters = null, string collection = "results",
+        IReadOnlyList<KeyValuePair<string, string>>? repeatedFilters = null)
     {
         var query = filters is null ? new Dictionary<string, string>() : new(filters);
         query.TryAdd("limit", "200");
@@ -132,7 +133,8 @@ internal sealed class Todoist(string token, HttpClient? http = null)
         do
         {
             if (cursor is not null) query["cursor"] = cursor;
-            using var page = await Api.GetAsync(client, BaseUrl + resource + "?" + Api.Query(query), token, "Todoist", cancel);
+            var parameters = repeatedFilters is null ? query : query.Concat(repeatedFilters);
+            using var page = await Api.GetAsync(client, BaseUrl + resource + "?" + Api.Query(parameters), token, "Todoist", cancel);
             foreach (var item in page.RootElement.GetProperty(collection).EnumerateArray()) consume(item);
             cursor = page.RootElement.Field("next_cursor");
         } while (!string.IsNullOrEmpty(cursor));
@@ -189,6 +191,57 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             from = until;
         }
         return completed.Values.ToList();
+    }
+
+    public async Task<List<Entry>> LoadCompletedByCompletionDateAsync(DayRange range, IReadOnlyList<AgendaGroup> projects, CancellationToken cancel)
+    {
+        var names = projects.ToDictionary(project => project.Id);
+        var completed = new Dictionary<(string Id, DateTimeOffset Time), Entry>();
+        var until = new DateTimeOffset(range.End);
+        if (until > DateTimeOffset.UtcNow) until = DateTimeOffset.UtcNow;
+        for (var from = new DateTimeOffset(range.Start); from < until;)
+        {
+            var next = from.AddDays(80);
+            if (next > until) next = until;
+            await ForEachAsync("tasks/completed/by_completion_date", item =>
+            {
+                if (!item.Flag("is_deleted") && ReadTask(item, names) is { CompletedAt: { } at } task &&
+                    at >= from && at < next)
+                    completed[(task.Id, at)] = task with { Completed = true };
+            }, cancel, new()
+            {
+                ["since"] = from.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["until"] = next.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)
+            }, collection: "items");
+            from = next;
+        }
+        return completed.Values.ToList();
+    }
+
+    public async Task<List<TaskActivity>> LoadCompletionActivityAsync(DayRange range, CancellationToken cancel)
+    {
+        var result = new List<TaskActivity>();
+        var from = new DateTimeOffset(range.Start);
+        var until = new DateTimeOffset(range.End);
+        if (until > DateTimeOffset.UtcNow) until = DateTimeOffset.UtcNow;
+        if (from >= until) return result;
+        await ForEachAsync("activities", item =>
+        {
+            var kind = item.Field("event_type");
+            if (item.Field("object_type") != "item" || kind is not ("completed" or "uncompleted") ||
+                Identifier(item, "object_id") is not { } id || !DateTimeOffset.TryParse(item.Field("event_date"),
+                    CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) || at < from || at >= until) return;
+            result.Add(new(id, Identifier(item, "parent_project_id"), at, kind == "completed", Identifier(item, "id")));
+        }, cancel, new()
+        {
+            ["date_from"] = from.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            ["date_to"] = until.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)
+        }, repeatedFilters: [new("object_event_types", "item:completed"), new("object_event_types", "item:uncompleted")]);
+        return result;
+
+        static string? Identifier(JsonElement item, string key) =>
+            item.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                ? value.ToString() : null;
     }
 
     public async Task<List<Entry>> LoadCompletedSubtasksAsync(Entry parent, IReadOnlyList<AgendaGroup> projects,
@@ -271,7 +324,9 @@ internal sealed class Todoist(string token, HttpClient? http = null)
             CreatedAt: DateTimeOffset.TryParse(item.Field("added_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal,
                 out var created) ? created : null,
             RecurrenceRule: dueObject.Flag("is_recurring") ? dueObject.Field("string") : null,
-            RecurrenceLanguage: dueObject.Flag("is_recurring") ? dueObject.Field("lang") : null);
+            RecurrenceLanguage: dueObject.Flag("is_recurring") ? dueObject.Field("lang") : null,
+            CompletedAt: DateTimeOffset.TryParse(item.Field("completed_at"), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var completed) ? completed : null);
     }
 
     public async Task<List<TodoistSection>> SectionsAsync(CancellationToken cancel)
